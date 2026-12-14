@@ -9,6 +9,7 @@ import { createMatchmaking } from "./matchmaking.js?v=2";
 import { createChat } from "./chat.js?v=1";
 import { createProfileSync } from "./profile-sync.js?v=1";
 import { createRoomManager } from "./room.js?v=2";
+import { createExitDialog } from "./exit-dialog.js?v=1";
 
 import {
     MAX_STAMINA,
@@ -47,6 +48,13 @@ let lastWarningKey = "";
 
 
 // ========================================
+// 退出ダイアログ
+// ========================================
+
+const exitDialog = createExitDialog();
+
+
+// ========================================
 // ルーム管理
 // ========================================
 
@@ -68,7 +76,6 @@ const room = createRoomManager({
             state.phase !== next.phase ||
             state.mineUid !== next.mineUid
         ) {
-
             selectedMines = [];
         }
 
@@ -80,14 +87,18 @@ const room = createRoomManager({
 
         checkTimeoutWarning();
 
-        if (!chat.active) {
+        exitDialog.syncState(
+            state,
+            uid,
+            room.id
+        );
 
+        if (!chat.active) {
             chat.start();
         }
     },
 
     onError: message => {
-
         $("message").textContent = message;
     }
 });
@@ -113,13 +124,11 @@ const {
         render();
 
         if (chat.active) {
-
             chat.render();
         }
     },
 
     onError: message => {
-
         $("titleMessage").textContent = message;
     }
 });
@@ -155,7 +164,6 @@ const timer = createTimer({
     onError: message => {
 
         if (state) {
-
             $("message").textContent = message;
         }
     }
@@ -198,8 +206,7 @@ async function processTimeout(expected) {
             ? selectedMines.map(m => ({ ...m }))
             : [];
 
-    // Firebaseの再試行でも
-    // 同じ乱数列を使用する
+    // Firebaseの再試行でも同じ乱数列を使用
 
     const seed =
         Math.floor(Math.random() * 4294967296);
@@ -355,10 +362,10 @@ function checkTimeoutWarning() {
 
     lastWarningKey = warningKey;
 
-    // 古い警告は表示しない
-
     const elapsed =
         serverNow() - state.lastTimeoutAt;
+
+    // 古い警告は表示しない
 
     if (elapsed > 3000) return;
 
@@ -514,10 +521,18 @@ function startRoom() {
     $("lobby").hidden = true;
     $("game").hidden = false;
 
+    exitDialog.reset();
+
+    // フレンドルームのみ
+    // 参加待ち中にルーム番号を表示
+
+    $("roomInfo").hidden =
+        room.mode === "online";
+
     $("roomInfo").textContent =
-        room.mode === "online"
-            ? "ONLINE MATCH"
-            : "ROOM : " + room.id;
+        room.mode === "friends"
+            ? "ROOM : " + room.id
+            : "";
 
     lastWarningKey = "";
 
@@ -526,6 +541,29 @@ function startRoom() {
     room.watch();
 
     timer.start();
+}
+
+
+// ========================================
+// ルーム情報表示
+// ========================================
+
+function updateRoomInfo() {
+
+    if (!state) return;
+
+    const showRoomNumber =
+        room.mode === "friends" &&
+        state.phase === "waiting" &&
+        !state.departedUid;
+
+    $("roomInfo").hidden =
+        !showRoomNumber;
+
+    $("roomInfo").textContent =
+        showRoomNumber
+            ? "ROOM : " + room.id
+            : "";
 }
 
 
@@ -583,7 +621,6 @@ function distanceText(value) {
         value === undefined ||
         value === null
     ) {
-
         return "未挑戦";
     }
 
@@ -616,11 +653,15 @@ function showResults() {
 
     resultPanel.appendChild(heading);
 
-    // 時間切れによる試合終了
+
+    // 時間切れ・途中退出による決着
 
     if (
         state.phase === "over" &&
-        state.defeatReason === "timeout"
+        (
+            state.defeatReason === "timeout" ||
+            state.defeatReason === "forfeit"
+        )
     ) {
 
         const reason =
@@ -634,10 +675,13 @@ function showResults() {
         `;
 
         reason.textContent =
-            "TIMEOUT — 時間切れによる決着";
+            state.defeatReason === "timeout"
+                ? "TIMEOUT — 時間切れによる決着"
+                : "FORFEIT — 途中退出による決着";
 
         resultPanel.appendChild(reason);
     }
+
 
     const scores =
         document.createElement("div");
@@ -651,12 +695,15 @@ function showResults() {
     const players = [
 
         {
+            uid: uid,
             name: getPlayerProfile(uid).name,
             value: results[uid],
             color: "#edc15f"
         },
 
         {
+            uid: opponentUid(),
+
             name: getPlayerProfile(
                 opponentUid()
             ).name,
@@ -697,6 +744,45 @@ function showResults() {
 
         box.appendChild(name);
         box.appendChild(score);
+
+
+        // 試合終了時のWIN / LOSE / DRAW
+
+        if (state.phase === "over") {
+
+            const outcome =
+                document.createElement("div");
+
+            const isDraw =
+                !state.winner;
+
+            const isWinner =
+                state.winner === player.uid;
+
+            outcome.textContent =
+                isDraw
+                    ? "DRAW"
+                    : isWinner
+                        ? "WIN"
+                        : "LOSE";
+
+            const outcomeColor =
+                isDraw
+                    ? "#c6bbc3"
+                    : isWinner
+                        ? "#edc15f"
+                        : "#df747c";
+
+            outcome.style.cssText = `
+                color: ${outcomeColor};
+                font-size: 13px;
+                font-weight: bold;
+                letter-spacing: 2px;
+                margin-top: 10px;
+            `;
+
+            box.appendChild(outcome);
+        }
 
         scores.appendChild(box);
     }
@@ -764,12 +850,10 @@ function renderBoard() {
                 );
 
             if (y === 0) {
-
                 cell.classList.add("start");
             }
 
             if (y === 9) {
-
                 cell.classList.add("goal");
             }
 
@@ -1036,8 +1120,6 @@ function renderBoard() {
                     ? "🏆 あなたの勝利！"
                     : "あなたの敗北...";
 
-        // 時間切れによる決着
-
         if (
             state.defeatReason === "timeout"
         ) {
@@ -1103,7 +1185,9 @@ function clickCell(x, y) {
         !state ||
         busy ||
         state.departedUid ||
-        isTimeExpired(state)
+        isTimeExpired(state) ||
+        exitDialog.isConfirmOpen ||
+        exitDialog.isVictoryOpen
     ) return;
 
     if (
@@ -1151,7 +1235,9 @@ $("confirm").onclick = () => {
     if (
         !state ||
         selectedMines.length !== 2 ||
-        isTimeExpired(state)
+        isTimeExpired(state) ||
+        exitDialog.isConfirmOpen ||
+        exitDialog.isVictoryOpen
     ) return;
 
     const mines = selectedMines.map(
@@ -1181,7 +1267,9 @@ $("end").onclick = () => {
 
     if (
         !state ||
-        isTimeExpired(state)
+        isTimeExpired(state) ||
+        exitDialog.isConfirmOpen ||
+        exitDialog.isVictoryOpen
     ) return;
 
     const expected =
@@ -1350,7 +1438,9 @@ $("restart").onclick = () => {
         !state ||
         state.phase !== "over" ||
         state.departedUid ||
-        isExitLocked(state)
+        isExitLocked(state) ||
+        exitDialog.isConfirmOpen ||
+        exitDialog.isVictoryOpen
     ) return;
 
     const expectedMatch = state.match;
@@ -1375,6 +1465,8 @@ function resetRoom() {
 
     timer.stop();
 
+    exitDialog.reset();
+
     hideTimeoutWarning();
 
     lastWarningKey = "";
@@ -1393,6 +1485,9 @@ function resetRoom() {
 
     $("message").textContent = "";
     $("rematchMessage").textContent = "";
+
+    $("roomInfo").textContent = "";
+    $("roomInfo").hidden = true;
 
     $("leave").disabled = false;
     $("restart").disabled = false;
@@ -1438,7 +1533,9 @@ $("nextMatch").onclick = async () => {
         chat.busy ||
         !state ||
         room.mode !== "online" ||
-        isExitLocked(state)
+        isExitLocked(state) ||
+        exitDialog.isConfirmOpen ||
+        exitDialog.isVictoryOpen
     ) return;
 
     if (
@@ -1498,25 +1595,63 @@ $("leave").onclick = async () => {
         busy ||
         chat.busy ||
         !state ||
-        isExitLocked(state)
+        isExitLocked(state) ||
+        exitDialog.isConfirmOpen ||
+        exitDialog.isVictoryOpen
     ) return;
 
     const expectedMatch =
         state.match;
+
+    const expectedRoomId =
+        room.id;
+
+    const expectedGameRef =
+        room.gameRef;
 
     const inProgress =
         state.phase !== "over" &&
         state.phase !== "waiting" &&
         !state.departedUid;
 
+
+    // 試合途中の場合のみ
+    // 専用の退出確認を表示する
+
     if (inProgress) {
 
-        const confirmed = window.confirm(
-            "試合途中で退出すると敗北になります。\n" +
-            "本当に退出しますか？"
-        );
+        const confirmed =
+            await exitDialog.confirmExit();
 
         if (!confirmed) return;
+    }
+
+
+    // 確認画面を開いている間に
+    // 対戦状態が変わっていないか確認
+
+    if (
+        !state ||
+        busy ||
+        chat.busy ||
+        room.id !== expectedRoomId ||
+        room.gameRef !== expectedGameRef ||
+        state.match !== expectedMatch ||
+        isExitLocked(state) ||
+        exitDialog.isVictoryOpen
+    ) return;
+
+
+    // 確認中に試合が終了した場合は
+    // 途中退出として扱わない
+
+    const stillInProgress =
+        state.phase !== "over" &&
+        state.phase !== "waiting" &&
+        !state.departedUid;
+
+    if (stillInProgress && !inProgress) {
+        return;
     }
 
     busy = true;
@@ -1526,7 +1661,7 @@ $("leave").onclick = async () => {
         const success =
             await room.notifyDeparture(
                 expectedMatch,
-                inProgress
+                stillInProgress
             );
 
         if (!success) {
@@ -1622,6 +1757,8 @@ function render() {
     watchMatchProfiles();
 
     updateModernUI();
+
+    updateRoomInfo();
 
     // プロフィール描画後に
     // タイマーを中央へ再配置
