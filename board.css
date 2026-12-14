@@ -1,0 +1,306 @@
+/* =========================
+   盤面
+========================= */
+
+.board-fit {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    container-type: size;
+}
+
+.board-layout {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    grid-template-rows: 20px auto;
+    gap: 4px;
+
+    width: min(
+        100cqw,
+        calc(80cqh + 6px),
+        760px
+    );
+
+    margin: auto;
+}
+
+.column-labels {
+    grid-column: 2;
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 4px;
+    color: #bdb3b7;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.row-labels {
+    grid-column: 1;
+    grid-row: 2;
+    display: grid;
+    grid-template-rows: repeat(10, 1fr);
+    gap: 4px;
+    color: #bdb3b7;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.row-labels span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#board {
+    grid-column: 2;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+    margin: 0;
+}
+
+.cell {
+    position: relative;
+    aspect-ratio: 1;
+    min-width: 0;
+    background: linear-gradient(
+        145deg,
+        #403a43,
+        #2c2830
+    );
+    border: 1px solid #756873;
+    border-bottom: 3px solid #171319;
+    border-radius: 3px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    font-size: clamp(12px, 3vh, 25px);
+    cursor: pointer;
+    user-select: none;
+}
+
+.cell:hover {
+    filter: brightness(1.25);
+}
+
+.cell.start {
+    background: #303f52;
+    border-color: #708ba9;
+}
+
+.cell.goal {
+    background: #304b3d;
+    border-color: #83ae90;
+}
+
+.cell.movable {
+    background: #385748;
+    border: 2px solid #91d6aa;
+}
+
+.cell.player {
+    background: #514b50;
+    border: 2px solid #e1d7c9;
+}
+
+.cell.mine {
+    background: #48272e;
+    border-color: #b65a63;
+}
+
+/* =========================
+   キャラクター
+========================= */
+
+.character-piece {
+    width: 80%;
+    height: 94%;
+    overflow: visible;
+    pointer-events: none;
+
+    filter: drop-shadow(
+        0 3px 2px #0008
+    );
+}
+
+.mine-piece {
+    width: 90%;
+    height: 90%;
+    pointer-events: none;
+}
+
+.mine-light {
+    animation: mineGlow 1.6s ease-in-out infinite;
+}
+
+@keyframes mineGlow {
+
+    0%, 100% {
+        opacity: 0.7;
+    }
+
+    50% {
+        opacity: 1;
+        filter: drop-shadow(0 0 5px #ff3b49);
+    }
+}
+
+/* =========================
+   爆発
+========================= */
+
+.cell.explosion {
+    background: #79362b;
+    border-color: #eab17b;
+    z-index: 2;
+}
+
+.blast-effect {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.blast-core {
+    position: absolute;
+    inset: 8%;
+    border-radius: 50%;
+    background: radial-gradient(
+        circle,
+        #fff3cc,
+        #ffb34a 25%,
+        #e94a20 48%,
+        transparent 72%
+    );
+
+    animation: blastCore 0.8s ease-out both;
+}
+
+.blast-ring {
+    position: absolute;
+    inset: 20%;
+    border: 2px solid #ffbd76;
+    border-radius: 50%;
+    animation: blastRing 0.8s ease-out both;
+}
+
+.blast-spark {
+    position: absolute;
+    left: 48%;
+    top: 48%;
+    width: 5px;
+    height: 5px;
+    background: #ffbc64;
+    border-radius: 50%;
+    box-shadow: 0 0 6px #ff7838;
+
+    animation: blastSpark 0.9s ease-out both;
+}
+
+@keyframes blastCore {
+
+    0% {
+        transform: scale(0.4);
+        opacity: 1;
+    }
+
+    35% {
+        transform: scale(1.7);
+        opacity: 1;
+    }
+
+    100% {
+        transform: scale(2.2);
+        opacity: 0;
+    }
+}
+
+@keyframes blastRing {
+
+    from {
+        transform: scale(0.4);
+        opacity: 1;
+    }
+
+    to {
+        transform: scale(3);
+        opacity: 0;
+    }
+}
+
+@keyframes blastSpark {
+
+    from {
+        transform:
+            rotate(var(--angle))
+            translateX(0);
+        opacity: 1;
+    }
+
+    to {
+        transform:
+            rotate(var(--angle))
+            translateX(45px);
+        opacity: 0;
+    }
+}
+
+/* =========================
+   スマートフォン
+========================= */
+
+@media (max-width: 750px) {
+
+    .board-fit {
+        flex: none;
+        height: min(65dvh, 600px);
+    }
+}
+
+/* =========================
+   高さの小さい画面
+========================= */
+
+@media (max-height: 430px) {
+
+    .board-fit {
+        flex: none;
+        height: 340px;
+    }
+}
+
+/* =========================
+   アニメーション軽減
+========================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .mine-light {
+        animation: none;
+    }
+
+    .blast-core,
+    .blast-ring,
+    .blast-spark {
+        animation: none;
+    }
+}
+
+/* =========================
+   PC中央配置
+========================= */
+
+@media (min-width: 1101px) {
+
+    .board-layout {
+        transform: translateX(-13px);
+    }
+}
