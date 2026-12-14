@@ -5,7 +5,7 @@ import {
   onValue
 } from "./firebase.js?v=1";
 
-export const TURN_TIME = 30000;
+export const TURN_TIME = 45000;
 
 let serverOffset = 0;
 
