@@ -1158,3 +1158,4 @@ body:not(.title-active):has(#game:not([hidden])) {
 .chat-message.my-message {
     background: #38313b;
 }
+
