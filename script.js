@@ -9,8 +9,21 @@ import { createChat } from "./chat.js?v=1";
 import { createProfileSync } from "./profile-sync.js?v=1";
 import { createRoomManager } from "./room.js?v=1";
 
+import {
+    MAX_STAMINA,
+    initialState,
+    isExitLocked,
+    currentTurn,
+    canMove,
+    toggleMine,
+    movePlayer,
+    confirmMines,
+    endMove,
+    advancePhase,
+    voteRematch
+} from "./game.js?v=1";
+
 const $ = id => document.getElementById(id);
-const MAX_STAMINA = 5;
 
 let uid;
 let state;
@@ -132,49 +145,6 @@ try {
     $("titleMessage").textContent = error.message;
 }
 
-// 初期状態
-
-function initialState(
-    mineUid,
-    moveUid = "",
-    match = 1,
-    mode = "friends"
-) {
-
-    return {
-        mineUid,
-        moveUid,
-        mode,
-
-        playerX: 3,
-        playerY: 0,
-        safeY: 0,
-
-        stamina: MAX_STAMINA,
-        mines: [],
-        moved: false,
-
-        turn: 1,
-        round: 1,
-        match,
-
-        phase: moveUid ? "mine" : "waiting",
-
-        winner: "",
-        roundWinner: "",
-
-        results: {},
-
-        mineVote: "",
-        moveVote: "",
-
-        departedUid: "",
-        forfeitedUid: "",
-
-        phaseUntil: 0
-    };
-}
-
 // オンライン対戦
 
 $("playOnline").onclick = () => {
@@ -293,25 +263,6 @@ function opponentUid() {
     return isMineSide()
         ? state.moveUid
         : state.mineUid;
-}
-
-// 退出制限
-
-function isExitLocked(s) {
-
-    if (!s || s.departedUid) return false;
-
-    if (
-        s.phase === "explosion" ||
-        s.phase === "roundEnd"
-    ) return true;
-
-    if (
-        s.phase === "over" &&
-        s.phaseUntil > Date.now()
-    ) return true;
-
-    return false;
 }
 
 // 結果表示
@@ -726,27 +677,6 @@ function renderBoard() {
     }
 }
 
-// 移動可能判定
-
-function canMove(s, x, y) {
-
-    if (
-        x < 0 ||
-        x > 7 ||
-        y < 0 ||
-        y > 9
-    ) return false;
-
-    const dx = Math.abs(x - s.playerX);
-    const dy = Math.abs(y - s.playerY);
-
-    if (dx + dy !== 1) return false;
-
-    const cost = dy === 1 ? 2 : 1;
-
-    return s.stamina >= cost;
-}
-
 // Firebase更新
 
 async function changeGame(update) {
@@ -779,98 +709,6 @@ async function changeGame(update) {
     }
 }
 
-function sameTurn(s, expected) {
-
-    return (
-        s &&
-        !s.departedUid &&
-        s.match === expected.match &&
-        s.round === expected.round &&
-        s.turn === expected.turn
-    );
-}
-
-function currentTurn() {
-
-    return {
-        match: state.match,
-        round: state.round,
-        turn: state.turn
-    };
-}
-
-// ラウンド終了
-
-function finishRound(s, winner) {
-
-    s.results ||= {};
-
-    s.results[s.moveUid] =
-        s.playerY === 9
-            ? 9
-            : s.safeY ?? 0;
-
-    s.roundWinner = winner;
-
-    s.mineVote = "";
-    s.moveVote = "";
-
-    if (s.round === 1) {
-
-        s.phase = "roundEnd";
-        s.phaseUntil = Date.now() + 3000;
-
-    } else {
-
-        const mineScore =
-            s.results[s.mineUid] ?? 0;
-
-        const moveScore =
-            s.results[s.moveUid] ?? 0;
-
-        s.winner =
-            mineScore > moveScore
-                ? s.mineUid
-                : moveScore > mineScore
-                    ? s.moveUid
-                    : "";
-
-        s.phase = "over";
-
-        s.phaseUntil =
-            winner === s.mineUid
-                ? Date.now() + 3000
-                : 0;
-    }
-
-    return s;
-}
-
-// ターン終了
-
-function finishTurn(s) {
-
-    const hit = (s.mines || []).some(
-        m =>
-            m.x === s.playerX &&
-            m.y === s.playerY
-    );
-
-    // 爆死したターンは得点に含めない
-
-    if (hit) {
-
-        return finishRound(s, s.mineUid);
-    }
-
-    s.safeY = s.playerY;
-
-    s.phase = "explosion";
-    s.phaseUntil = Date.now() + 1500;
-
-    return s;
-}
-
 // マスクリック
 
 function clickCell(x, y) {
@@ -886,25 +724,12 @@ function clickCell(x, y) {
         isMineSide()
     ) {
 
-        if (y === 0 || y === 9) return;
-
-        if (
-            x === state.playerX &&
-            y === state.playerY
-        ) return;
-
-        const index = selectedMines.findIndex(
-            m => m.x === x && m.y === y
+        selectedMines = toggleMine(
+            state,
+            selectedMines,
+            x,
+            y
         );
-
-        if (index !== -1) {
-
-            selectedMines.splice(index, 1);
-
-        } else if (selectedMines.length < 2) {
-
-            selectedMines.push({ x, y });
-        }
 
         render();
 
@@ -913,40 +738,17 @@ function clickCell(x, y) {
         isMoveSide()
     ) {
 
-        const expected = currentTurn();
+        const expected = currentTurn(state);
 
         changeGame(s => {
 
-            if (
-                !sameTurn(s, expected) ||
-                s.phase !== "move" ||
-                s.moveUid !== uid ||
-                !canMove(s, x, y)
-            ) return;
-
-            const cost =
-                y !== s.playerY ? 2 : 1;
-
-            s.stamina -= cost;
-
-            s.playerX = x;
-            s.playerY = y;
-
-            s.moved = true;
-
-            if (y === 9) {
-
-                s.safeY = 9;
-
-                return finishRound(s, s.moveUid);
-            }
-
-            if (s.stamina === 0) {
-
-                return finishTurn(s);
-            }
-
-            return s;
+            return movePlayer(
+                s,
+                uid,
+                x,
+                y,
+                expected
+            );
         });
     }
 }
@@ -964,36 +766,16 @@ $("confirm").onclick = () => {
         m => ({ ...m })
     );
 
-    const expected = currentTurn();
+    const expected = currentTurn(state);
 
     changeGame(s => {
 
-        if (
-            !sameTurn(s, expected) ||
-            s.mineUid !== uid ||
-            s.phase !== "mine"
-        ) return;
-
-        const invalid = mines.some(m =>
-            m.x < 0 ||
-            m.x > 7 ||
-            m.y < 1 ||
-            m.y > 8 ||
-            (
-                m.x === s.playerX &&
-                m.y === s.playerY
-            )
+        return confirmMines(
+            s,
+            uid,
+            mines,
+            expected
         );
-
-        if (invalid) return;
-
-        s.mines = mines;
-
-        s.phase = "move";
-        s.stamina = MAX_STAMINA;
-        s.moved = false;
-
-        return s;
     });
 };
 
@@ -1003,18 +785,15 @@ $("end").onclick = () => {
 
     if (!state) return;
 
-    const expected = currentTurn();
+    const expected = currentTurn(state);
 
     changeGame(s => {
 
-        if (
-            !sameTurn(s, expected) ||
-            s.moveUid !== uid ||
-            s.phase !== "move" ||
-            !s.moved
-        ) return;
-
-        return finishTurn(s);
+        return endMove(
+            s,
+            uid,
+            expected
+        );
     });
 };
 
@@ -1049,7 +828,7 @@ function handlePhaseTimer() {
     ) return;
 
     const expected = {
-        ...currentTurn(),
+        ...currentTurn(state),
         phase: state.phase
     };
 
@@ -1069,49 +848,10 @@ function handlePhaseTimer() {
                 currentGameRef,
                 s => {
 
-                    if (
-                        !sameTurn(s, expected) ||
-                        s.phase !== expected.phase
-                    ) return;
-
-                    if (s.phase === "explosion") {
-
-                        s.mines = [];
-                        s.stamina = MAX_STAMINA;
-                        s.moved = false;
-
-                        s.turn++;
-                        s.phase = "mine";
-                        s.phaseUntil = 0;
-
-                        return s;
-                    }
-
-                    if (s.phase === "roundEnd") {
-
-                        const oldMineUid = s.mineUid;
-
-                        s.mineUid = s.moveUid;
-                        s.moveUid = oldMineUid;
-
-                        s.round = 2;
-                        s.turn = 1;
-
-                        s.playerX = 3;
-                        s.playerY = 0;
-                        s.safeY = 0;
-
-                        s.stamina = MAX_STAMINA;
-
-                        s.mines = [];
-                        s.moved = false;
-
-                        s.phase = "mine";
-                        s.roundWinner = "";
-                        s.phaseUntil = 0;
-
-                        return s;
-                    }
+                    return advancePhase(
+                        s,
+                        expected
+                    );
                 },
                 { applyLocally: false }
             );
@@ -1125,7 +865,7 @@ function handlePhaseTimer() {
     }, delay);
 }
 
-// 再戦
+// 再戦表示
 
 function showRematchStatus() {
 
@@ -1156,6 +896,8 @@ function showRematchStatus() {
     }
 }
 
+// 再戦投票
+
 $("restart").onclick = () => {
 
     if (
@@ -1169,37 +911,12 @@ $("restart").onclick = () => {
 
     changeGame(s => {
 
-        if (
-            !s ||
-            s.phase !== "over" ||
-            s.match !== expectedMatch ||
-            isExitLocked(s)
-        ) return;
-
-        if (s.mineUid === uid) {
-
-            s.mineVote = "rematch";
-
-        } else if (s.moveUid === uid) {
-
-            s.moveVote = "rematch";
-
-        } else {
-
-            return;
-        }
-
-        if (s.mineVote && s.moveVote) {
-
-            return initialState(
-                s.mineUid,
-                s.moveUid,
-                s.match + 1,
-                s.mode || room.mode
-            );
-        }
-
-        return s;
+        return voteRematch(
+            s,
+            uid,
+            expectedMatch,
+            room.mode
+        );
     });
 };
 
@@ -1246,7 +963,9 @@ function resetRoom() {
             }
         );
 
-        MineGameUI.renderStamina(5);
+        MineGameUI.renderStamina(
+            MAX_STAMINA
+        );
     }
 }
 
