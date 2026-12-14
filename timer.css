@@ -1,0 +1,379 @@
+
+/* ========================================
+   MINE MIND
+   TURN TIMER
+======================================== */
+
+
+/* ========================================
+   PROFILE LAYOUT
+======================================== */
+
+#matchProfiles.has-turn-timer {
+  display: grid !important;
+
+  grid-template-columns:
+    minmax(0, 1fr)
+    88px
+    minmax(0, 1fr) !important;
+
+  align-items: center;
+  gap: 12px !important;
+}
+
+#matchProfiles.has-turn-timer
+.profile-card:first-child {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+#matchProfiles.has-turn-timer
+.profile-card:last-child {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+
+/* ========================================
+   TIMER CONTAINER
+======================================== */
+
+#turnTimer {
+  --timer-color: #e8dcc2;
+  --timer-track: #40383e;
+
+  grid-column: 2;
+  grid-row: 1;
+
+  position: relative;
+
+  width: 88px;
+  height: 88px;
+
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  user-select: none;
+  pointer-events: none;
+}
+
+#turnTimer[hidden] {
+  display: none !important;
+}
+
+
+/* ========================================
+   TIMER FACE
+======================================== */
+
+.timer-face {
+  position: relative;
+
+  width: 100%;
+  height: 100%;
+
+  border-radius: 50%;
+
+  background: #171419;
+}
+
+.timer-svg {
+  position: absolute;
+
+  inset: 0;
+
+  width: 100%;
+  height: 100%;
+
+  overflow: visible;
+}
+
+
+/* ========================================
+   CIRCULAR PROGRESS
+======================================== */
+
+.timer-track {
+  fill: none;
+
+  stroke: var(--timer-track);
+  stroke-width: 5;
+}
+
+.timer-progress {
+  fill: none;
+
+  stroke: var(--timer-color);
+  stroke-width: 5;
+
+  stroke-linecap: round;
+
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+
+  transition:
+    stroke-dashoffset 100ms linear,
+    stroke 200ms ease;
+}
+
+
+/* ========================================
+   TIMER CONTENT
+======================================== */
+
+.timer-content {
+  position: absolute;
+
+  inset: 0;
+
+  display: flex;
+  flex-direction: column;
+
+  align-items: center;
+  justify-content: center;
+
+  padding-bottom: 2px;
+}
+
+
+/* ========================================
+   TIMER NUMBER
+======================================== */
+
+#timerValue {
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  height: 43px;
+
+  color: var(--timer-color);
+
+  font-family:
+    Georgia,
+    "Times New Roman",
+    serif;
+
+  font-size: 40px;
+  font-weight: 700;
+
+  font-variant-numeric: tabular-nums;
+
+  line-height: 43px;
+
+  transition: color 200ms ease;
+}
+
+
+/* ========================================
+   NUMBER SLIDE ANIMATION
+======================================== */
+
+.timer-digit {
+  position: relative;
+
+  display: block;
+
+  width: 0.57em;
+  height: 1.075em;
+
+  overflow: hidden;
+
+  text-align: center;
+}
+
+.timer-digit-in,
+.timer-digit-out {
+  position: absolute;
+
+  inset: 0;
+
+  display: block;
+}
+
+.timer-digit-in {
+  animation:
+    timerDigitIn 220ms ease-out both;
+}
+
+.timer-digit-out {
+  animation:
+    timerDigitOut 220ms ease-in both;
+}
+
+@keyframes timerDigitIn {
+  from {
+    transform: translateY(-100%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes timerDigitOut {
+  from {
+    transform: translateY(0);
+  }
+
+  to {
+    transform: translateY(100%);
+  }
+}
+
+
+/* ========================================
+   SECONDS LABEL
+======================================== */
+
+.timer-label {
+  margin-top: 2px;
+
+  color: #aaa1a5;
+
+  font-family:
+    Arial,
+    sans-serif;
+
+  font-size: 7px;
+  font-weight: 700;
+
+  letter-spacing: 1.6px;
+
+  line-height: 1;
+
+  text-align: center;
+}
+
+
+/* ========================================
+   WARNING : 10 - 6 SECONDS
+======================================== */
+
+#turnTimer.timer-warning {
+  --timer-color: #e5ad52;
+}
+
+
+/* ========================================
+   DANGER : 5 - 0 SECONDS
+======================================== */
+
+#turnTimer.timer-danger {
+  --timer-color: #f05b63;
+}
+
+
+/* ========================================
+   SHAKE : 5 - 1 SECONDS
+======================================== */
+
+#turnTimer.timer-shake .timer-face {
+  animation:
+    timerShake 380ms ease-in-out infinite;
+}
+
+@keyframes timerShake {
+
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  25% {
+    transform: translateX(-1.5px);
+  }
+
+  75% {
+    transform: translateX(1.5px);
+  }
+}
+
+
+/* ========================================
+   RESPONSIVE
+======================================== */
+
+@media (max-width: 1100px) {
+
+  #matchProfiles.has-turn-timer {
+    grid-template-columns:
+      minmax(0, 1fr)
+      72px
+      minmax(0, 1fr) !important;
+
+    gap: 8px !important;
+  }
+
+  #turnTimer {
+    width: 72px;
+    height: 72px;
+  }
+
+  #timerValue {
+    height: 35px;
+
+    font-size: 32px;
+    line-height: 35px;
+  }
+
+  .timer-label {
+    font-size: 6px;
+    letter-spacing: 1.2px;
+  }
+}
+
+@media (max-width: 750px) {
+
+  #matchProfiles.has-turn-timer {
+    grid-template-columns:
+      minmax(0, 1fr)
+      64px
+      minmax(0, 1fr) !important;
+
+    gap: 6px !important;
+  }
+
+  #turnTimer {
+    width: 64px;
+    height: 64px;
+  }
+
+  #timerValue {
+    height: 30px;
+
+    font-size: 28px;
+    line-height: 30px;
+  }
+
+  .timer-label {
+    font-size: 5px;
+    letter-spacing: 1px;
+  }
+}
+
+
+/* ========================================
+   REDUCED MOTION
+======================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+  #turnTimer.timer-shake .timer-face {
+    animation: none;
+  }
+
+  .timer-digit-in,
+  .timer-digit-out {
+    animation-duration: 1ms;
+  }
+
+  .timer-progress {
+    transition: none;
+  }
+}
