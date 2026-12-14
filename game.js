@@ -1,6 +1,17 @@
-export const MAX_STAMINA = 5;
 
+import {
+    serverNow,
+    createDeadline,
+    isTimeExpired
+} from "./timer.js?v=1";
+
+export const MAX_STAMINA = 5;
+export const MAX_TIMEOUTS = 2;
+
+
+// ========================================
 // 初期状態
+// ========================================
 
 export function initialState(
     mineUid,
@@ -39,11 +50,40 @@ export function initialState(
         departedUid: "",
         forfeitedUid: "",
 
-        phaseUntil: 0
+        phaseUntil: 0,
+
+        deadline: moveUid
+            ? createDeadline()
+            : 0,
+
+        timeouts: {},
+
+        lastTimeoutUid: "",
+        lastTimeoutAt: 0,
+        lastTimeoutCount: 0,
+
+        defeatReason: ""
     };
 }
 
+
+// ========================================
+// タイマー開始
+// ========================================
+
+export function startTimedPhase(s, phase) {
+
+    s.phase = phase;
+    s.phaseUntil = 0;
+    s.deadline = createDeadline();
+
+    return s;
+}
+
+
+// ========================================
 // 退出制限
+// ========================================
 
 export function isExitLocked(s) {
 
@@ -56,18 +96,22 @@ export function isExitLocked(s) {
 
     if (
         s.phase === "over" &&
-        s.phaseUntil > Date.now()
+        s.phaseUntil > serverNow()
     ) return true;
 
     return false;
 }
 
+
+// ========================================
 // 同一ターン判定
+// ========================================
 
 export function sameTurn(s, expected) {
 
-    return (
+    return Boolean(
         s &&
+        expected &&
         !s.departedUid &&
         s.match === expected.match &&
         s.round === expected.round &&
@@ -75,20 +119,61 @@ export function sameTurn(s, expected) {
     );
 }
 
+
+// ========================================
 // 現在のターン情報
+// ========================================
 
 export function currentTurn(s) {
 
     return {
         match: s.match,
         round: s.round,
-        turn: s.turn
+        turn: s.turn,
+        phase: s.phase,
+        deadline: s.deadline || 0
     };
 }
 
+
+// ========================================
+// 同一フェーズ判定
+// ========================================
+
+export function sameTimedPhase(s, expected) {
+
+    return Boolean(
+        sameTurn(s, expected) &&
+        s.phase === expected.phase &&
+        s.deadline === expected.deadline &&
+        s.deadline > 0
+    );
+}
+
+
+// ========================================
+// 手動操作可能判定
+// ========================================
+
+function canOperate(s, expected) {
+
+    return (
+        sameTimedPhase(s, expected) &&
+        !isTimeExpired(s)
+    );
+}
+
+
+// ========================================
 // 移動可能判定
+// ========================================
 
 export function canMove(s, x, y) {
+
+    if (
+        !Number.isInteger(x) ||
+        !Number.isInteger(y)
+    ) return false;
 
     if (
         x < 0 ||
@@ -107,7 +192,10 @@ export function canMove(s, x, y) {
     return s.stamina >= cost;
 }
 
+
+// ========================================
 // 地雷設置可能判定
+// ========================================
 
 export function canPlaceMine(s, x, y) {
 
@@ -131,9 +219,23 @@ export function canPlaceMine(s, x, y) {
     return true;
 }
 
+
+// ========================================
 // 地雷選択
+// ========================================
 
 export function toggleMine(s, selected, x, y) {
+
+    if (
+        !s ||
+        s.phase !== "mine" ||
+        s.departedUid ||
+        !s.deadline ||
+        isTimeExpired(s)
+    ) {
+
+        return selected;
+    }
 
     if (!canPlaceMine(s, x, y)) {
 
@@ -162,7 +264,10 @@ export function toggleMine(s, selected, x, y) {
     ];
 }
 
+
+// ========================================
 // ラウンド終了
+// ========================================
 
 export function finishRound(s, winner) {
 
@@ -178,10 +283,12 @@ export function finishRound(s, winner) {
     s.mineVote = "";
     s.moveVote = "";
 
+    s.deadline = 0;
+
     if (s.round === 1) {
 
         s.phase = "roundEnd";
-        s.phaseUntil = Date.now() + 3000;
+        s.phaseUntil = serverNow() + 3000;
 
     } else {
 
@@ -202,16 +309,21 @@ export function finishRound(s, winner) {
 
         s.phaseUntil =
             winner === s.mineUid
-                ? Date.now() + 3000
+                ? serverNow() + 3000
                 : 0;
     }
 
     return s;
 }
 
+
+// ========================================
 // ターン終了
+// ========================================
 
 export function finishTurn(s) {
+
+    s.deadline = 0;
 
     const hit = (s.mines || []).some(
         m =>
@@ -229,27 +341,17 @@ export function finishTurn(s) {
     s.safeY = s.playerY;
 
     s.phase = "explosion";
-    s.phaseUntil = Date.now() + 1500;
+    s.phaseUntil = serverNow() + 1500;
 
     return s;
 }
 
-// プレイヤー移動
 
-export function movePlayer(
-    s,
-    uid,
-    x,
-    y,
-    expected
-) {
+// ========================================
+// 内部移動処理
+// ========================================
 
-    if (
-        !sameTurn(s, expected) ||
-        s.phase !== "move" ||
-        s.moveUid !== uid ||
-        !canMove(s, x, y)
-    ) return;
+function applyMove(s, x, y) {
 
     const cost =
         y !== s.playerY ? 2 : 1;
@@ -276,7 +378,53 @@ export function movePlayer(
     return s;
 }
 
+
+// ========================================
+// プレイヤー移動
+// ========================================
+
+export function movePlayer(
+    s,
+    uid,
+    x,
+    y,
+    expected
+) {
+
+    if (
+        !canOperate(s, expected) ||
+        s.phase !== "move" ||
+        s.moveUid !== uid ||
+        !canMove(s, x, y)
+    ) return;
+
+    return applyMove(s, x, y);
+}
+
+
+// ========================================
+// 内部地雷確定処理
+// ========================================
+
+function applyMines(s, mines) {
+
+    s.mines = mines.map(
+        m => ({
+            x: m.x,
+            y: m.y
+        })
+    );
+
+    s.stamina = MAX_STAMINA;
+    s.moved = false;
+
+    return startTimedPhase(s, "move");
+}
+
+
+// ========================================
 // 地雷設置完了
+// ========================================
 
 export function confirmMines(
     s,
@@ -286,7 +434,7 @@ export function confirmMines(
 ) {
 
     if (
-        !sameTurn(s, expected) ||
+        !canOperate(s, expected) ||
         s.mineUid !== uid ||
         s.phase !== "mine"
     ) return;
@@ -297,7 +445,9 @@ export function confirmMines(
     ) return;
 
     const invalid = mines.some(
-        m => !canPlaceMine(s, m.x, m.y)
+        m =>
+            !m ||
+            !canPlaceMine(s, m.x, m.y)
     );
 
     if (invalid) return;
@@ -307,21 +457,13 @@ export function confirmMines(
         mines[0].y === mines[1].y
     ) return;
 
-    s.mines = mines.map(
-        m => ({
-            x: m.x,
-            y: m.y
-        })
-    );
-
-    s.phase = "move";
-    s.stamina = MAX_STAMINA;
-    s.moved = false;
-
-    return s;
+    return applyMines(s, mines);
 }
 
+
+// ========================================
 // 手動ターン終了
+// ========================================
 
 export function endMove(
     s,
@@ -330,7 +472,7 @@ export function endMove(
 ) {
 
     if (
-        !sameTurn(s, expected) ||
+        !canOperate(s, expected) ||
         s.moveUid !== uid ||
         s.phase !== "move" ||
         !s.moved
@@ -339,7 +481,282 @@ export function endMove(
     return finishTurn(s);
 }
 
+
+// ========================================
+// ランダム地雷設置
+// ========================================
+
+function completeRandomMines(
+    s,
+    selected = [],
+    random = Math.random
+) {
+
+    const mines = [];
+
+    if (Array.isArray(selected)) {
+
+        for (const mine of selected) {
+
+            if (mines.length >= 2) break;
+
+            if (
+                !mine ||
+                !canPlaceMine(s, mine.x, mine.y)
+            ) continue;
+
+            const duplicate = mines.some(
+                m =>
+                    m.x === mine.x &&
+                    m.y === mine.y
+            );
+
+            if (!duplicate) {
+
+                mines.push({
+                    x: mine.x,
+                    y: mine.y
+                });
+            }
+        }
+    }
+
+    const candidates = [];
+
+    for (let y = 1; y <= 8; y++) {
+
+        for (let x = 0; x < 8; x++) {
+
+            if (!canPlaceMine(s, x, y)) {
+                continue;
+            }
+
+            const duplicate = mines.some(
+                m => m.x === x && m.y === y
+            );
+
+            if (!duplicate) {
+
+                candidates.push({ x, y });
+            }
+        }
+    }
+
+    while (
+        mines.length < 2 &&
+        candidates.length > 0
+    ) {
+
+        const index = Math.floor(
+            random() * candidates.length
+        );
+
+        const mine = candidates.splice(
+            index,
+            1
+        )[0];
+
+        mines.push(mine);
+    }
+
+    return mines;
+}
+
+
+// ========================================
+// ランダム移動
+// ========================================
+
+function getRandomMove(
+    s,
+    random = Math.random
+) {
+
+    const candidates = [
+
+        {
+            x: s.playerX,
+            y: s.playerY + 1
+        },
+
+        {
+            x: s.playerX,
+            y: s.playerY - 1
+        },
+
+        {
+            x: s.playerX + 1,
+            y: s.playerY
+        },
+
+        {
+            x: s.playerX - 1,
+            y: s.playerY
+        }
+
+    ].filter(
+        m => canMove(s, m.x, m.y)
+    );
+
+    if (candidates.length === 0) {
+
+        return null;
+    }
+
+    const index = Math.floor(
+        random() * candidates.length
+    );
+
+    return candidates[index];
+}
+
+
+// ========================================
+// 時間切れによる試合敗北
+// ========================================
+
+function finishTimeoutDefeat(s, loserUid) {
+
+    s.results ||= {};
+
+    s.results[s.moveUid] =
+        s.safeY ?? 0;
+
+    s.winner =
+        loserUid === s.mineUid
+            ? s.moveUid
+            : s.mineUid;
+
+    s.roundWinner = "";
+
+    s.defeatReason = "timeout";
+
+    s.phase = "over";
+    s.phaseUntil = 0;
+
+    s.deadline = 0;
+
+    s.mines = [];
+
+    s.mineVote = "";
+    s.moveVote = "";
+
+    return s;
+}
+
+
+// ========================================
+// 時間切れ処理
+// ========================================
+
+export function handleTimeout(
+    s,
+    expected,
+    selectedMines = [],
+    random = Math.random
+) {
+
+    // 同じ時間切れを二重処理しない
+
+    if (
+        !sameTimedPhase(s, expected) ||
+        !isTimeExpired(s)
+    ) return;
+
+    if (
+        s.phase !== "mine" &&
+        s.phase !== "move"
+    ) return;
+
+    const timeoutUid =
+        s.phase === "mine"
+            ? s.mineUid
+            : s.moveUid;
+
+    if (!timeoutUid) return;
+
+    s.timeouts ||= {};
+
+    const count =
+        (Number(s.timeouts[timeoutUid]) || 0) + 1;
+
+    s.timeouts[timeoutUid] = count;
+
+    s.lastTimeoutUid = timeoutUid;
+    s.lastTimeoutAt = serverNow();
+    s.lastTimeoutCount = count;
+
+
+    // 2回目の時間切れで試合敗北
+
+    if (count >= MAX_TIMEOUTS) {
+
+        return finishTimeoutDefeat(
+            s,
+            timeoutUid
+        );
+    }
+
+
+    // 地雷設置中の時間切れ
+
+    if (s.phase === "mine") {
+
+        const mines = completeRandomMines(
+            s,
+            selectedMines,
+            random
+        );
+
+        return applyMines(s, mines);
+    }
+
+
+    // 移動中の時間切れ
+
+    if (s.phase === "move") {
+
+        // 既に移動していれば終了
+
+        if (s.moved) {
+
+            return finishTurn(s);
+        }
+
+
+        // 一度も移動していなければ
+        // ランダムに1歩移動
+
+        const move = getRandomMove(
+            s,
+            random
+        );
+
+        if (move) {
+
+            s = applyMove(
+                s,
+                move.x,
+                move.y
+            );
+
+            // ゴールやスタミナ切れの場合は
+            // 既にフェーズが進んでいる
+
+            if (s.phase !== "move") {
+
+                return s;
+            }
+        }
+
+        return finishTurn(s);
+    }
+}
+
+
+// ========================================
 // 自動フェーズ進行
+// ========================================
 
 export function advancePhase(s, expected) {
 
@@ -348,6 +765,14 @@ export function advancePhase(s, expected) {
         s.phase !== expected.phase
     ) return;
 
+    if (
+        s.phaseUntil &&
+        serverNow() < s.phaseUntil
+    ) return;
+
+
+    // 爆発演出終了
+
     if (s.phase === "explosion") {
 
         s.mines = [];
@@ -355,11 +780,15 @@ export function advancePhase(s, expected) {
         s.moved = false;
 
         s.turn++;
-        s.phase = "mine";
-        s.phaseUntil = 0;
 
-        return s;
+        return startTimedPhase(
+            s,
+            "mine"
+        );
     }
+
+
+    // 役割交代
 
     if (s.phase === "roundEnd") {
 
@@ -380,15 +809,21 @@ export function advancePhase(s, expected) {
         s.mines = [];
         s.moved = false;
 
-        s.phase = "mine";
         s.roundWinner = "";
-        s.phaseUntil = 0;
 
-        return s;
+        // 時間切れ回数はリセットしない
+
+        return startTimedPhase(
+            s,
+            "mine"
+        );
     }
 }
 
+
+// ========================================
 // 再戦投票
+// ========================================
 
 export function voteRematch(
     s,
@@ -419,6 +854,9 @@ export function voteRematch(
     }
 
     if (s.mineVote && s.moveVote) {
+
+        // 新しい試合では
+        // 時間切れ回数もリセット
 
         return initialState(
             s.mineUid,
