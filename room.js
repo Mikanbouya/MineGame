@@ -1,3 +1,4 @@
+
 import {
     db,
     ref,
@@ -6,6 +7,10 @@ import {
     onValue,
     runTransaction
 } from "./firebase.js?v=1";
+
+import {
+    startTimedPhase
+} from "./game.js?v=2";
 
 export function createRoomManager({
     getUid,
@@ -20,13 +25,17 @@ export function createRoomManager({
     let unsubscribe = null;
     let mode = "friends";
 
+
+    // ========================================
     // ルーム接続
+    // ========================================
 
     async function connectRoom(id, roomMode) {
 
         const uid = getUid();
 
         if (!uid) {
+
             throw new Error("Firebase未接続");
         }
 
@@ -44,7 +53,10 @@ export function createRoomManager({
         );
     }
 
+
+    // ========================================
     // オンライン対戦
+    // ========================================
 
     async function startOnline(assignment) {
 
@@ -54,6 +66,7 @@ export function createRoomManager({
             assignment.mineUid !== uid &&
             assignment.moveUid !== uid
         ) {
+
             throw new Error("Invalid match");
         }
 
@@ -73,8 +86,13 @@ export function createRoomManager({
                         current.moveUid !== assignment.moveUid
                     ) return;
 
+                    // 既に作成済みなら
+                    // タイマーをリセットしない
+
                     return current;
                 }
+
+                // 初期状態でタイマー開始
 
                 return initialState(
                     assignment.mineUid,
@@ -94,7 +112,10 @@ export function createRoomManager({
         return roomId;
     }
 
+
+    // ========================================
     // フレンドルーム作成
+    // ========================================
 
     async function createFriend() {
 
@@ -114,6 +135,9 @@ export function createRoomManager({
 
                 if (current !== null) return;
 
+                // 相手が参加するまでは
+                // タイマーを開始しない
+
                 return initialState(uid);
             },
             { applyLocally: false }
@@ -129,7 +153,10 @@ export function createRoomManager({
         return roomId;
     }
 
+
+    // ========================================
     // フレンドルーム参加
+    // ========================================
 
     async function joinFriend(id) {
 
@@ -170,8 +197,13 @@ export function createRoomManager({
                 );
             }
 
+            const initial = snapshot.val();
+
+            // タイマー未対応の古いルームを拒否
+
             if (
-                snapshot.val().safeY === undefined
+                initial.safeY === undefined ||
+                initial.deadline === undefined
             ) {
 
                 throw new Error(
@@ -187,16 +219,31 @@ export function createRoomManager({
                     if (s.departedUid) return;
 
                     if (
+                        s.safeY === undefined ||
+                        s.deadline === undefined
+                    ) return;
+
+                    // 既に参加している場合は
+                    // タイマーをリセットしない
+
+                    if (
                         s.mineUid === uid ||
                         s.moveUid === uid
                     ) return s;
 
                     if (s.moveUid) return;
 
-                    s.moveUid = uid;
-                    s.phase = "mine";
+                    if (s.phase !== "waiting") return;
 
-                    return s;
+                    s.moveUid = uid;
+
+                    // 相手が参加した瞬間に
+                    // 地雷設置の30秒を開始
+
+                    return startTimedPhase(
+                        s,
+                        "mine"
+                    );
                 },
                 { applyLocally: false }
             );
@@ -225,6 +272,16 @@ export function createRoomManager({
                     );
                 }
 
+                if (
+                    s.safeY === undefined ||
+                    s.deadline === undefined
+                ) {
+
+                    throw new Error(
+                        "古いルームです。新しいルームを作成してください。"
+                    );
+                }
+
                 if (s.moveUid) {
 
                     throw new Error(
@@ -248,7 +305,10 @@ export function createRoomManager({
         }
     }
 
+
+    // ========================================
     // ルーム監視解除
+    // ========================================
 
     function stopWatching() {
 
@@ -259,7 +319,10 @@ export function createRoomManager({
         }
     }
 
+
+    // ========================================
     // ルーム監視開始
+    // ========================================
 
     function watch() {
 
@@ -284,7 +347,10 @@ export function createRoomManager({
         );
     }
 
+
+    // ========================================
     // 退出通知
+    // ========================================
 
     async function notifyDeparture(
         expectedMatch,
@@ -325,6 +391,10 @@ export function createRoomManager({
 
                 s.departedUid = uid;
 
+                // 退出時はタイマー停止
+
+                s.deadline = 0;
+
                 if (inProgress) {
 
                     s.forfeitedUid = uid;
@@ -342,6 +412,8 @@ export function createRoomManager({
                     s.phase = "over";
                     s.phaseUntil = 0;
 
+                    s.defeatReason = "forfeit";
+
                     s.mineVote = "";
                     s.moveVote = "";
                 }
@@ -354,7 +426,10 @@ export function createRoomManager({
         return result.committed;
     }
 
+
+    // ========================================
     // ルーム情報リセット
+    // ========================================
 
     function reset() {
 
@@ -364,6 +439,11 @@ export function createRoomManager({
         gameRef = null;
         mode = "friends";
     }
+
+
+    // ========================================
+    // 外部公開
+    // ========================================
 
     return {
 
