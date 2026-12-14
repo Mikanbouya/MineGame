@@ -1,9 +1,5 @@
 import {
     db,
-    ref,
-    set,
-    get,
-    onValue,
     runTransaction,
     connectFirebase
 } from "./firebase.js?v=1";
@@ -11,21 +7,59 @@ import {
 import { createMatchmaking } from "./matchmaking.js?v=2";
 import { createChat } from "./chat.js?v=1";
 import { createProfileSync } from "./profile-sync.js?v=1";
+import { createRoomManager } from "./room.js?v=1";
 
 const $ = id => document.getElementById(id);
 const MAX_STAMINA = 5;
 
 let uid;
-let roomId;
-let gameRef;
 let state;
 let matchmaking;
-let gameMode = "friends";
 
 let selectedMines = [];
 let phaseTimer;
 let busy = false;
-let stopGame;
+
+// ルーム管理
+
+const room = createRoomManager({
+
+    getUid: () => uid,
+
+    initialState,
+
+    isExitLocked,
+
+    onState: next => {
+
+        if (
+            !state ||
+            state.turn !== next.turn ||
+            state.round !== next.round ||
+            state.match !== next.match ||
+            state.phase !== next.phase ||
+            state.mineUid !== next.mineUid
+        ) {
+
+            selectedMines = [];
+        }
+
+        state = next;
+
+        render();
+        handlePhaseTimer();
+
+        if (!chat.active) {
+
+            chat.start();
+        }
+    },
+
+    onError: message => {
+
+        $("message").textContent = message;
+    }
+});
 
 // プロフィール同期
 
@@ -35,18 +69,23 @@ const {
     stopProfileListeners,
     watchMatchProfiles
 } = createProfileSync({
+
     getUid: () => uid,
+
     getState: () => state,
 
     onUpdate: () => {
+
         render();
 
         if (chat.active) {
+
             chat.render();
         }
     },
 
     onError: message => {
+
         $("titleMessage").textContent = message;
     }
 });
@@ -54,9 +93,13 @@ const {
 // チャット連携
 
 const chat = createChat({
+
     getUid: () => uid,
+
     getState: () => state,
-    getRoomId: () => roomId,
+
+    getRoomId: () => room.id,
+
     getPlayerProfile: playerUid =>
         getPlayerProfile(playerUid)
 });
@@ -145,50 +188,7 @@ $("playOnline").onclick = () => {
 
 async function startOnlineRoom(assignment) {
 
-    if (
-        assignment.mineUid !== uid &&
-        assignment.moveUid !== uid
-    ) {
-        throw new Error("Invalid match");
-    }
-
-    gameMode = "online";
-    roomId = assignment.roomId;
-
-    await set(
-        ref(db, `rooms/${roomId}/members/${uid}`),
-        true
-    );
-
-    gameRef = ref(db, `rooms/${roomId}/game`);
-
-    const result = await runTransaction(
-        gameRef,
-        current => {
-
-            if (current) {
-
-                if (
-                    current.mineUid !== assignment.mineUid ||
-                    current.moveUid !== assignment.moveUid
-                ) return;
-
-                return current;
-            }
-
-            return initialState(
-                assignment.mineUid,
-                assignment.moveUid,
-                1,
-                "online"
-            );
-        },
-        { applyLocally: false }
-    );
-
-    if (!result.committed) {
-        throw new Error("ルーム作成失敗");
-    }
+    await room.startOnline(assignment);
 
     document.body.classList.remove("title-active");
 
@@ -202,44 +202,17 @@ $("create").onclick = async () => {
     if (busy) return;
 
     busy = true;
-    gameMode = "friends";
 
     try {
 
-        roomId = String(
-            Math.floor(100000 + Math.random() * 900000)
-        );
-
-        await set(
-            ref(db, `rooms/${roomId}/members/${uid}`),
-            true
-        );
-
-        gameRef = ref(db, `rooms/${roomId}/game`);
-
-        const result = await runTransaction(
-            gameRef,
-            current => {
-
-                if (current !== null) return;
-
-                return initialState(uid);
-            },
-            { applyLocally: false }
-        );
-
-        if (!result.committed) {
-
-            throw new Error(
-                "ルーム番号が重複しました。再作成してください。"
-            );
-        }
+        await room.createFriend();
 
         startRoom();
 
     } catch (error) {
 
-        $("lobbyMessage").textContent = error.message;
+        $("lobbyMessage").textContent =
+            error.message;
 
     } finally {
 
@@ -253,9 +226,9 @@ $("join").onclick = async () => {
 
     if (busy) return;
 
-    roomId = $("roomInput").value.trim();
+    const id = $("roomInput").value.trim();
 
-    if (!/^\d{6}$/.test(roomId)) {
+    if (!/^\d{6}$/.test(id)) {
 
         $("lobbyMessage").textContent =
             "6桁の番号を入力してください";
@@ -264,102 +237,12 @@ $("join").onclick = async () => {
     }
 
     busy = true;
-    gameMode = "friends";
-
-    let unsubscribe = null;
 
     $("lobbyMessage").textContent = "参加中...";
 
     try {
 
-        await set(
-            ref(db, `rooms/${roomId}/members/${uid}`),
-            true
-        );
-
-        gameRef = ref(db, `rooms/${roomId}/game`);
-
-        // 初期データを同期してから参加する
-
-        const snapshot = await new Promise(
-            (resolve, reject) => {
-
-                unsubscribe = onValue(
-                    gameRef,
-                    resolve,
-                    reject
-                );
-            }
-        );
-
-        if (!snapshot.exists()) {
-
-            throw new Error(
-                "ルームが存在しません"
-            );
-        }
-
-        if (snapshot.val().safeY === undefined) {
-
-            throw new Error(
-                "古いルームです。新しいルームを作成してください。"
-            );
-        }
-
-        const result = await runTransaction(
-            gameRef,
-            s => {
-
-                if (!s) return;
-                if (s.departedUid) return;
-
-                if (
-                    s.mineUid === uid ||
-                    s.moveUid === uid
-                ) return s;
-
-                if (s.moveUid) return;
-
-                s.moveUid = uid;
-                s.phase = "mine";
-
-                return s;
-            },
-            { applyLocally: false }
-        );
-
-        if (!result.committed) {
-
-            const latest = await get(gameRef);
-            const s = latest.val();
-
-            console.log("参加失敗時の状態:", s);
-
-            if (!s) {
-
-                throw new Error(
-                    "ルームが存在しません"
-                );
-            }
-
-            if (s.departedUid) {
-
-                throw new Error(
-                    "作成者が退出済みです"
-                );
-            }
-
-            if (s.moveUid) {
-
-                throw new Error(
-                    "ルームが満員です"
-                );
-            }
-
-            throw new Error(
-                "ルームの同期に失敗しました"
-            );
-        }
+        await room.joinFriend(id);
 
         startRoom();
 
@@ -371,8 +254,6 @@ $("join").onclick = async () => {
             error.message;
 
     } finally {
-
-        if (unsubscribe) unsubscribe();
 
         busy = false;
     }
@@ -386,48 +267,11 @@ function startRoom() {
     $("game").hidden = false;
 
     $("roomInfo").textContent =
-        gameMode === "online"
+        room.mode === "online"
             ? "ONLINE MATCH"
-            : "ROOM : " + roomId;
+            : "ROOM : " + room.id;
 
-    if (stopGame) stopGame();
-
-    stopGame = onValue(
-        gameRef,
-        snapshot => {
-
-            const next = snapshot.val();
-
-            if (!next) return;
-
-            if (
-                !state ||
-                state.turn !== next.turn ||
-                state.round !== next.round ||
-                state.match !== next.match ||
-                state.phase !== next.phase ||
-                state.mineUid !== next.mineUid
-            ) {
-
-                selectedMines = [];
-            }
-
-            state = next;
-
-            render();
-            handlePhaseTimer();
-
-            if (!chat.active) {
-
-                chat.start();
-            }
-        },
-        error => {
-
-            $("message").textContent =
-                error.message;
-        }
-    );
+    room.watch();
 }
 
 // プレイヤー判定
@@ -733,7 +577,7 @@ function renderBoard() {
         Boolean(state.departedUid);
 
     $("nextMatch").hidden =
-        gameMode !== "online" ||
+        room.mode !== "online" ||
         (
             state.phase !== "over" &&
             !state.departedUid
@@ -907,14 +751,14 @@ function canMove(s, x, y) {
 
 async function changeGame(update) {
 
-    if (busy || !gameRef) return;
+    if (busy || !room.gameRef) return;
 
     busy = true;
 
     try {
 
         await runTransaction(
-            gameRef,
+            room.gameRef,
             s => {
 
                 if (!s || s.departedUid) return;
@@ -1209,7 +1053,7 @@ function handlePhaseTimer() {
         phase: state.phase
     };
 
-    const currentGameRef = gameRef;
+    const currentGameRef = room.gameRef;
 
     const delay = Math.max(
         0,
@@ -1351,76 +1195,13 @@ $("restart").onclick = () => {
                 s.mineUid,
                 s.moveUid,
                 s.match + 1,
-                s.mode || gameMode
+                s.mode || room.mode
             );
         }
 
         return s;
     });
 };
-
-// ルーム退出通知
-
-async function notifyDeparture(
-    expectedMatch,
-    allowForfeit = false
-) {
-
-    if (!gameRef || !state) return false;
-
-    const result = await runTransaction(
-        gameRef,
-        s => {
-
-            if (!s) return;
-
-            if (
-                s.mineUid !== uid &&
-                s.moveUid !== uid
-            ) return;
-
-            if (s.match !== expectedMatch) return;
-
-            if (s.departedUid) return s;
-
-            if (isExitLocked(s)) return;
-
-            const inProgress =
-                s.phase !== "over" &&
-                s.phase !== "waiting";
-
-            if (inProgress && !allowForfeit) return;
-
-            s.departedUid = uid;
-
-            if (inProgress) {
-
-                s.forfeitedUid = uid;
-
-                s.winner =
-                    s.mineUid === uid
-                        ? s.moveUid
-                        : s.mineUid;
-
-                s.results ||= {};
-
-                s.results[s.moveUid] =
-                    s.safeY ?? 0;
-
-                s.phase = "over";
-                s.phaseUntil = 0;
-
-                s.mineVote = "";
-                s.moveVote = "";
-            }
-
-            return s;
-        },
-        { applyLocally: false }
-    );
-
-    return result.committed;
-}
 
 // ルーム情報リセット
 
@@ -1430,15 +1211,11 @@ function resetRoom() {
 
     stopProfileListeners();
 
-    if (stopGame) stopGame();
+    room.reset();
 
     clearTimeout(phaseTimer);
 
-    stopGame = null;
-    gameRef = null;
-
     state = null;
-    roomId = null;
 
     selectedMines = [];
 
@@ -1481,7 +1258,7 @@ $("nextMatch").onclick = async () => {
         busy ||
         chat.busy ||
         !state ||
-        gameMode !== "online" ||
+        room.mode !== "online" ||
         isExitLocked(state)
     ) return;
 
@@ -1497,7 +1274,7 @@ $("nextMatch").onclick = async () => {
 
     try {
 
-        const success = await notifyDeparture(
+        const success = await room.notifyDeparture(
             expectedMatch,
             false
         );
@@ -1559,7 +1336,7 @@ $("leave").onclick = async () => {
 
     try {
 
-        const success = await notifyDeparture(
+        const success = await room.notifyDeparture(
             expectedMatch,
             inProgress
         );
