@@ -1,3 +1,4 @@
+
 /* =========================
    プロフィール設定
 ========================= */
@@ -25,6 +26,7 @@
     width: 100%;
     max-width: 300px;
 }
+
 
 /* =========================
    スキン選択
@@ -57,6 +59,7 @@
     background: #49343d;
 }
 
+
 /* =========================
    プロフィールカード
 ========================= */
@@ -64,47 +67,142 @@
 .profile-card {
     display: flex;
     align-items: center;
-    gap: 8px;
+
+    gap: 12px;
+    padding: 10px 12px;
+
     min-width: 0;
+    box-sizing: border-box;
+
     text-align: left;
+
+    background: linear-gradient(
+        135deg,
+        #39363d,
+        #2b282f
+    );
+
+    border: 1px solid #625b65;
+    border-radius: 8px;
+
+    box-shadow:
+        inset 0 1px 0 #ffffff0a,
+        0 3px 8px #0003;
 }
+
+
+/* =========================
+   プレイヤーアイコン
+========================= */
 
 .profile-avatar {
     width: 42px;
     height: 48px;
+
     flex-shrink: 0;
-    background: #100e13;
-    border: 1px solid #62565b;
+
+    background: linear-gradient(
+        145deg,
+        #b5afb5,
+        #79747d
+    );
+
+    border: 1px solid #c8c1c7;
+    border-radius: 5px;
+
+    overflow: hidden;
+
+    box-shadow:
+        inset 0 0 10px #0002,
+        0 2px 5px #0004;
 }
 
 .profile-avatar svg {
+    display: block;
     width: 100%;
     height: 100%;
+
+    filter:
+        drop-shadow(0 2px 2px #0006);
 }
+
+
+/* =========================
+   プレイヤー情報
+========================= */
 
 .profile-details {
     min-width: 0;
+    flex: 1;
 }
 
 .profile-name {
+    color: #f4eee4;
+
     font-weight: bold;
     font-size: 14px;
+
+    line-height: 1.4;
+    letter-spacing: 0.5px;
+
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+
+    text-shadow: 0 1px 3px #0005;
 }
 
 .profile-label {
     font-size: 10px;
-    color: var(--muted);
-    letter-spacing: 1px;
+
+    color: #c0bac3;
+
+    font-weight: 600;
+    letter-spacing: 1.5px;
+
+    margin-bottom: 3px;
 }
 
 .profile-rating {
-    color: #d6c5aa;
+    color: #d9c39d;
+
     font-size: 11px;
+    font-weight: 600;
+
+    letter-spacing: 0.8px;
     margin-top: 3px;
 }
+
+
+/* =========================
+   プロフィール配置
+========================= */
+
+#matchProfiles {
+    align-items: center;
+}
+
+#matchProfiles .profile-card {
+    width: 100%;
+    max-width: 240px;
+    justify-self: center;
+}
+
+
+/* =========================
+   タイマー表示時
+========================= */
+
+#matchProfiles.has-turn-timer
+.profile-card:first-child {
+    justify-self: end;
+}
+
+#matchProfiles.has-turn-timer
+.profile-card:last-child {
+    justify-self: start;
+}
+
 
 /* =========================
    PC中央配置
@@ -114,17 +212,20 @@
 
     #matchProfiles {
         display: grid;
+
         grid-template-columns:
             repeat(2, minmax(0, 1fr));
 
         gap: 30px !important;
+
         align-items: center;
     }
 
     #matchProfiles .profile-card {
-        justify-self: center;
-        width: max-content;
-        max-width: 100%;
+        width: 100%;
+        max-width: 240px;
+
+        padding: 12px 16px;
     }
 
     .profile-avatar {
@@ -141,11 +242,18 @@
     }
 }
 
+
 /* =========================
    中間サイズの画面
 ========================= */
 
-@media (min-width: 751px) and (max-width: 1100px) {
+@media (min-width: 751px)
+and (max-width: 1100px) {
+
+    .profile-card {
+        gap: 8px;
+        padding: 8px 10px;
+    }
 
     .profile-avatar {
         width: 36px;
@@ -154,5 +262,48 @@
 
     .profile-name {
         font-size: 12px;
+    }
+
+    .profile-label {
+        font-size: 9px;
+    }
+
+    .profile-rating {
+        font-size: 10px;
+    }
+}
+
+
+/* =========================
+   小さい画面
+========================= */
+
+@media (max-width: 750px) {
+
+    .profile-card {
+        gap: 6px;
+        padding: 6px;
+
+        border-radius: 6px;
+    }
+
+    .profile-avatar {
+        width: 30px;
+        height: 36px;
+    }
+
+    .profile-name {
+        font-size: 11px;
+        letter-spacing: 0;
+    }
+
+    .profile-label {
+        font-size: 8px;
+        letter-spacing: 0.5px;
+    }
+
+    .profile-rating {
+        font-size: 9px;
+        letter-spacing: 0;
     }
 }
