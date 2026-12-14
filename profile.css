@@ -1,0 +1,158 @@
+/* =========================
+   プロフィール設定
+========================= */
+
+#profileDialog {
+    width: min(520px, 92vw);
+    padding: 24px;
+    background: #1b181e;
+    color: var(--text);
+    border: 1px solid var(--border);
+    text-align: center;
+}
+
+#profileDialog::backdrop {
+    background: #050407d9;
+}
+
+#profileDialog h2 {
+    font-family: Georgia, serif;
+    letter-spacing: 3px;
+    margin-top: 0;
+}
+
+#profileName {
+    width: 100%;
+    max-width: 300px;
+}
+
+/* =========================
+   スキン選択
+========================= */
+
+.skin-options {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 20px 0;
+}
+
+.skin-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 5px;
+    margin: 0;
+    gap: 8px;
+    min-width: 0;
+}
+
+.skin-option svg {
+    width: 65px;
+    height: 80px;
+}
+
+.skin-option.selected {
+    border-color: #e6d5bf;
+    background: #49343d;
+}
+
+/* =========================
+   プロフィールカード
+========================= */
+
+.profile-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    text-align: left;
+}
+
+.profile-avatar {
+    width: 42px;
+    height: 48px;
+    flex-shrink: 0;
+    background: #100e13;
+    border: 1px solid #62565b;
+}
+
+.profile-avatar svg {
+    width: 100%;
+    height: 100%;
+}
+
+.profile-details {
+    min-width: 0;
+}
+
+.profile-name {
+    font-weight: bold;
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.profile-label {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+}
+
+.profile-rating {
+    color: #d6c5aa;
+    font-size: 11px;
+    margin-top: 3px;
+}
+
+/* =========================
+   PC中央配置
+========================= */
+
+@media (min-width: 1101px) {
+
+    #matchProfiles {
+        display: grid;
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+
+        gap: 30px !important;
+        align-items: center;
+    }
+
+    #matchProfiles .profile-card {
+        justify-self: center;
+        width: max-content;
+        max-width: 100%;
+    }
+
+    .profile-avatar {
+        width: 48px;
+        height: 54px;
+    }
+
+    .profile-name {
+        font-size: 16px;
+    }
+
+    .profile-rating {
+        font-size: 12px;
+    }
+}
+
+/* =========================
+   中間サイズの画面
+========================= */
+
+@media (min-width: 751px) and (max-width: 1100px) {
+
+    .profile-avatar {
+        width: 36px;
+        height: 42px;
+    }
+
+    .profile-name {
+        font-size: 12px;
+    }
+}

@@ -1,0 +1,419 @@
+/* =========================
+   対戦画面
+========================= */
+
+body:not(.title-active):has(#game:not([hidden])) {
+    overflow: hidden;
+    padding: 8px 14px;
+}
+
+#mainContent:has(#game:not([hidden])) {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 16px);
+    max-width: 1400px;
+    margin: 0 auto;
+    min-height: 0;
+}
+
+#mainContent:has(#game:not([hidden])) > h1 {
+    font-size: 24px;
+    margin: 0 0 6px;
+    flex-shrink: 0;
+}
+
+#mainContent h1 span {
+    color: var(--red);
+}
+
+#game {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+/* =========================
+   対戦情報
+========================= */
+
+.match-header {
+    display: grid;
+    grid-template-columns: 1fr 1fr 240px;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 14px;
+    background: #1b181e;
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.match-info {
+    text-align: left;
+}
+
+#roomInfo {
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+
+#role {
+    color: #f0e7df;
+    font-size: 17px;
+    font-weight: bold;
+    margin: 4px 0;
+}
+
+#turn {
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+
+.phase-area {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    min-height: 36px;
+    flex-shrink: 0;
+}
+
+#phase {
+    font-size: 16px;
+    font-weight: bold;
+    margin: 0;
+}
+
+#status {
+    color: var(--muted);
+    font-size: 12px;
+    margin: 0;
+}
+
+#status.stamina-status {
+    display: none;
+}
+
+/* =========================
+   スタミナ
+========================= */
+
+#staminaPanel {
+    width: 100%;
+}
+
+.stamina-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+}
+
+.stamina-title {
+    font-family: Georgia, serif;
+    color: #c8bfc1;
+    font-size: 12px;
+    letter-spacing: 2px;
+}
+
+#staminaValue {
+    color: #e8e3dc;
+    font-size: 17px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+}
+
+#staminaBar {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+}
+
+.stamina-segment {
+    height: 12px;
+    background: #0d0b10;
+    border: 1px solid #544b51;
+    border-radius: 2px;
+}
+
+.stamina-segment.active {
+    background: linear-gradient(
+        #c3e2c8,
+        #699c7a
+    );
+    border-color: #9ac5a6;
+}
+
+.stamina-segment.active.medium {
+    background: linear-gradient(
+        #e9d5a0,
+        #ae914c
+    );
+    border-color: #e1c783;
+}
+
+.stamina-segment.active.low {
+    background: linear-gradient(
+        #e77b80,
+        #9d343e
+    );
+    border-color: #d66a73;
+}
+
+.stamina-costs {
+    display: flex;
+    justify-content: space-between;
+    color: #bfb5b8;
+    font-size: 10px;
+    margin-top: 5px;
+}
+
+/* =========================
+   レイアウト
+========================= */
+
+.game-layout {
+    display: grid;
+    grid-template-columns:
+        minmax(0, 1fr)
+        minmax(240px, 300px);
+    gap: 16px;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+}
+
+.game-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    gap: 6px;
+}
+
+.game-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* =========================
+   操作ボタン
+========================= */
+
+.buttons {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    flex-shrink: 0;
+}
+
+.buttons button {
+    margin: 0;
+    padding: 9px 20px;
+    min-height: 34px;
+}
+
+#confirm {
+    background: linear-gradient(
+        90deg,
+        #381820,
+        #79333d,
+        #381820
+    );
+    border-color: #ad626b;
+    min-width: 150px;
+}
+
+#end,
+#nextMatch {
+    background: #294536;
+    border-color: #739b82;
+    min-width: 120px;
+}
+
+#restart {
+    background: #36323b;
+}
+
+#leave {
+    background: #29262b;
+    color: #c6bfc2;
+}
+
+/* =========================
+   対戦結果
+========================= */
+
+.result-area {
+    flex-shrink: 0;
+}
+
+#resultPanel {
+    background: #1b181e !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 3px !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 10px !important;
+}
+
+#resultPanel h3 {
+    font-family: Georgia, serif;
+    color: #e8e3dc !important;
+    font-size: 14px;
+    margin-bottom: 8px !important;
+}
+
+#resultPanel > div > div {
+    background: #100e13 !important;
+    padding: 8px !important;
+}
+
+#message {
+    color: #e8d6b2;
+    font-size: 18px;
+    font-weight: bold;
+    margin: 6px 0;
+}
+
+#rematchMessage {
+    color: var(--muted);
+    font-size: 12px;
+    margin: 4px 0;
+}
+
+#message:empty,
+#rematchMessage:empty {
+    display: none;
+}
+
+/* =========================
+   スマートフォン
+========================= */
+
+@media (max-width: 750px) {
+
+    body:not(.title-active):has(#game:not([hidden])) {
+        overflow-y: auto;
+        padding: 8px;
+    }
+
+    #mainContent:has(#game:not([hidden])) {
+        height: auto;
+        min-height: calc(100dvh - 16px);
+    }
+
+    .match-header {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+
+    #staminaPanel {
+        grid-column: 1 / -1;
+    }
+
+    .game-layout {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .buttons {
+        flex-wrap: wrap;
+    }
+
+    .phase-area {
+        flex-wrap: wrap;
+    }
+}
+
+/* =========================
+   高さの小さい画面
+========================= */
+
+@media (max-height: 430px) {
+
+    body:not(.title-active):has(#game:not([hidden])) {
+        overflow-y: auto;
+    }
+
+    #mainContent:has(#game:not([hidden])) {
+        height: auto;
+    }
+
+    .game-layout {
+        min-height: 390px;
+    }
+}
+
+/* =========================
+   PC中央配置
+========================= */
+
+@media (min-width: 1101px) {
+
+    .match-header {
+        grid-template-columns:
+            minmax(0, 1fr)
+            minmax(0, 1.6fr)
+            minmax(0, 1fr);
+
+        gap: 16px;
+    }
+
+    .game-layout {
+        grid-template-columns:
+            minmax(0, 1fr)
+            minmax(0, 1.8fr)
+            minmax(0, 1fr);
+
+        gap: 16px;
+    }
+
+    .game-main {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .game-sidebar {
+        grid-column: 3;
+        grid-row: 1;
+    }
+
+    #staminaPanel {
+        width: 100%;
+        max-width: 300px;
+        justify-self: end;
+    }
+
+    .buttons {
+        justify-content: center;
+    }
+}
+
+/* =========================
+   中間サイズの画面
+========================= */
+
+@media (min-width: 751px) and (max-width: 1100px) {
+
+    .match-header {
+        grid-template-columns:
+            minmax(0, 1fr)
+            minmax(0, 1.5fr)
+            minmax(160px, 1fr);
+    }
+
+    .game-layout {
+        grid-template-columns:
+            minmax(0, 1fr)
+            minmax(220px, 260px);
+    }
+}

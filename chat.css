@@ -1,0 +1,206 @@
+/* =========================
+   チャットパネル
+========================= */
+
+#chatPanel {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    width: 100%;
+    background: #1b181e;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 10px;
+    text-align: left;
+}
+
+.chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+#chatPanel h2 {
+    color: #e8e3dc;
+    font-size: 14px;
+    margin: 0;
+}
+
+/* =========================
+   ミュート
+========================= */
+
+#muteButton {
+    font-size: 11px;
+    padding: 6px 8px;
+    margin: 0;
+    white-space: nowrap;
+}
+
+#muteButton.muted {
+    background: #632d35;
+}
+
+.muted-notice {
+    color: #bfb5b8;
+    background: #29242c;
+    font-size: 12px;
+    padding: 10px;
+    margin-bottom: 8px;
+    text-align: center;
+}
+
+/* =========================
+   メッセージ一覧
+========================= */
+
+#chatMessages {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: #100e13;
+    border: 1px solid #39323b;
+    padding: 8px;
+    scrollbar-width: thin;
+    scrollbar-color: #62565b #100e13;
+}
+
+.chat-message {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    background: #29242c;
+    border-radius: 3px;
+    padding: 10px;
+    margin-bottom: 8px;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.chat-message.mine-side {
+    border-left: 3px solid #c66b73;
+}
+
+.chat-message.move-side {
+    border-left: 3px solid #91b5d1;
+}
+
+.chat-message.my-message {
+    background: #38313b;
+}
+
+/* =========================
+   チャットアイコン
+========================= */
+
+.chat-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 36px;
+    height: 42px;
+
+    flex-shrink: 0;
+
+    background: #100e13;
+    border: 1px solid #62565b;
+    border-radius: 3px;
+}
+
+.chat-avatar svg {
+    width: 90%;
+    height: 95%;
+    pointer-events: none;
+}
+
+/* =========================
+   チャット内容
+========================= */
+
+.chat-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.chat-name {
+    font-size: 11px;
+    font-weight: bold;
+    margin-bottom: 5px;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mine-side .chat-name {
+    color: #e49ba1;
+}
+
+.move-side .chat-name {
+    color: #b2d0e8;
+}
+
+.chat-text {
+    color: #eee8e2;
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* =========================
+   メッセージ入力
+========================= */
+
+#chatForm {
+    display: flex;
+    gap: 5px;
+    margin-top: 8px;
+    flex-shrink: 0;
+}
+
+#chatInput {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    font-size: 13px;
+    text-align: left;
+    background: #242027;
+    padding: 10px;
+}
+
+#chatSend {
+    margin: 0;
+    padding: 8px 12px;
+    font-size: 13px;
+}
+
+#chatStatus {
+    color: var(--muted);
+    font-size: 11px;
+    min-height: 13px;
+    margin: 5px 0 0;
+    overflow-wrap: anywhere;
+}
+
+#chatStatus.error {
+    color: #ef9299;
+}
+
+/* =========================
+   スマートフォン
+========================= */
+
+@media (max-width: 750px) {
+
+    #chatPanel {
+        height: 260px;
+        flex: none;
+    }
+}
