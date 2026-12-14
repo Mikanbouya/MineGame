@@ -10,6 +10,7 @@ import {
 
 import { createMatchmaking } from "./matchmaking.js?v=2";
 import { createChat } from "./chat.js?v=1";
+import { createProfileSync } from "./profile-sync.js?v=1";
 
 const $ = id => document.getElementById(id);
 const MAX_STAMINA = 5;
@@ -26,11 +27,29 @@ let phaseTimer;
 let busy = false;
 let stopGame;
 
-const profileCache = new Map();
-const profileListeners = new Map();
+// プロフィール同期
 
-let profileSyncError = "";
-let profileSaveQueue = Promise.resolve();
+const {
+    saveMyProfile,
+    getPlayerProfile,
+    stopProfileListeners,
+    watchMatchProfiles
+} = createProfileSync({
+    getUid: () => uid,
+    getState: () => state,
+
+    onUpdate: () => {
+        render();
+
+        if (chat.active) {
+            chat.render();
+        }
+    },
+
+    onError: message => {
+        $("titleMessage").textContent = message;
+    }
+});
 
 // チャット連携
 
@@ -1565,178 +1584,6 @@ $("leave").onclick = async () => {
         busy = false;
     }
 };
-
-// プロフィール保存
-
-function saveMyProfile() {
-
-    if (!uid || !window.MineProfile) {
-
-        return Promise.resolve();
-    }
-
-    const profile = MineProfile.get();
-
-    profileCache.set(uid, profile);
-
-    profileSaveQueue = profileSaveQueue
-        .catch(() => {})
-        .then(async () => {
-
-            await set(
-                ref(db, `profiles/${uid}`),
-                {
-                    name: profile.name,
-                    skin: profile.skin
-                }
-            );
-
-            profileSyncError = "";
-
-        })
-        .catch(error => {
-
-            console.error(
-                "Profile save error:",
-                error
-            );
-
-            profileSyncError =
-                "プロフィールの同期に失敗しました";
-
-            $("titleMessage").textContent =
-                profileSyncError;
-        });
-
-    return profileSaveQueue;
-}
-
-// プロフィール取得
-
-function getPlayerProfile(playerUid) {
-
-    if (!playerUid) {
-
-        return {
-            name: "WAITING...",
-            skin: "pawn"
-        };
-    }
-
-    if (
-        playerUid === uid &&
-        window.MineProfile
-    ) {
-
-        return MineProfile.get();
-    }
-
-    return profileCache.get(playerUid) || {
-        name: "PLAYER",
-        skin: "pawn"
-    };
-}
-
-// プロフィール監視解除
-
-function stopProfileListeners() {
-
-    for (
-        const unsubscribe of
-        profileListeners.values()
-    ) {
-
-        unsubscribe();
-    }
-
-    profileListeners.clear();
-    profileCache.clear();
-}
-
-// 対戦相手のプロフィール監視
-
-function watchMatchProfiles() {
-
-    if (
-        !state ||
-        !uid ||
-        !window.MineProfile
-    ) return;
-
-    const players = new Set(
-        [
-            state.mineUid,
-            state.moveUid
-        ].filter(Boolean)
-    );
-
-    for (const [
-        playerUid,
-        unsubscribe
-    ] of profileListeners) {
-
-        if (!players.has(playerUid)) {
-
-            unsubscribe();
-
-            profileListeners.delete(playerUid);
-            profileCache.delete(playerUid);
-        }
-    }
-
-    for (const playerUid of players) {
-
-        if (playerUid === uid) continue;
-
-        if (
-            profileListeners.has(playerUid)
-        ) continue;
-
-        const unsubscribe = onValue(
-            ref(
-                db,
-                `profiles/${playerUid}`
-            ),
-            snapshot => {
-
-                profileCache.set(
-                    playerUid,
-                    MineProfile.normalize(
-                        snapshot.val()
-                    )
-                );
-
-                if (
-                    state &&
-                    (
-                        state.mineUid === playerUid ||
-                        state.moveUid === playerUid
-                    )
-                ) {
-
-                    render();
-
-                    if (chat.active) {
-
-                        chat.render();
-                    }
-                }
-            },
-            error => {
-
-                console.error(
-                    "Profile read error:",
-                    error
-                );
-            }
-        );
-
-        profileListeners.set(
-            playerUid,
-            unsubscribe
-        );
-    }
-}
 
 // 新UI描画
 
