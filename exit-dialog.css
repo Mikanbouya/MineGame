@@ -1,0 +1,331 @@
+
+/* =========================
+   退出ダイアログ共通
+========================= */
+
+.exit-dialog {
+    width: min(460px, calc(100vw - 32px));
+    max-width: 100%;
+
+    box-sizing: border-box;
+
+    margin: auto;
+    padding: 32px 28px;
+
+    background: linear-gradient(
+        145deg,
+        #29232c,
+        #1b181e
+    );
+
+    color: #f4eee4;
+
+    border: 1px solid #75636d;
+    border-radius: 12px;
+
+    text-align: center;
+
+    box-shadow:
+        0 20px 70px #0009,
+        inset 0 1px 0 #ffffff0a;
+}
+
+.exit-dialog:not([open]) {
+    display: none;
+}
+
+.exit-dialog[open] {
+    animation: exit-dialog-appear
+        0.2s ease-out both;
+}
+
+
+/* =========================
+   背景オーバーレイ
+========================= */
+
+.exit-dialog::backdrop {
+    background: rgba(5, 4, 7, 0.78);
+
+    backdrop-filter: blur(2px);
+}
+
+
+/* =========================
+   タイトル
+========================= */
+
+.exit-dialog-title {
+    margin: 0 0 16px;
+
+    color: #f4eee4;
+
+    font-size: 22px;
+    font-weight: bold;
+    line-height: 1.5;
+
+    letter-spacing: 1px;
+}
+
+
+/* =========================
+   説明文
+========================= */
+
+.exit-dialog-description {
+    margin: 0 0 28px;
+
+    color: #c6b8bd;
+
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+
+/* =========================
+   ボタン配置
+========================= */
+
+.exit-dialog-actions {
+    display: flex;
+    justify-content: center;
+    align-items: stretch;
+
+    gap: 12px;
+}
+
+
+/* =========================
+   ボタン共通
+========================= */
+
+.exit-dialog-button {
+    flex: 1;
+
+    min-width: 0;
+    min-height: 46px;
+
+    margin: 0;
+    padding: 12px 16px;
+
+    box-sizing: border-box;
+
+    border-radius: 6px;
+
+    font-size: 14px;
+    font-weight: bold;
+
+    letter-spacing: 0.5px;
+
+    cursor: pointer;
+
+    transition:
+        background 0.15s,
+        border-color 0.15s,
+        transform 0.1s;
+}
+
+.exit-dialog-button:active {
+    transform: scale(0.98);
+}
+
+.exit-dialog-button:focus-visible {
+    outline: 2px solid #e8dcc2;
+    outline-offset: 3px;
+}
+
+.exit-dialog-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+
+/* =========================
+   対戦に戻る
+========================= */
+
+.exit-dialog-cancel {
+    background: #302b34;
+
+    color: #e8e0e4;
+
+    border: 1px solid #746873;
+}
+
+.exit-dialog-cancel:hover:not(:disabled) {
+    background: #443c48;
+    border-color: #a196a2;
+}
+
+
+/* =========================
+   退出する
+========================= */
+
+.exit-dialog-confirm {
+    background: #813b44;
+
+    color: #ffffff;
+
+    border: 1px solid #b26069;
+}
+
+.exit-dialog-confirm:hover:not(:disabled) {
+    background: #a14954;
+    border-color: #dc818a;
+}
+
+
+/* =========================
+   相手の途中退出・勝利通知
+========================= */
+
+.exit-dialog-victory {
+    width: min(560px, calc(100vw - 32px));
+
+    padding: 40px 32px;
+
+    background: linear-gradient(
+        145deg,
+        #302730,
+        #1c181f
+    );
+
+    border: 1px solid #a48b67;
+
+    box-shadow:
+        0 20px 70px #000b,
+        0 0 24px #c9a56a0d,
+        inset 0 1px 0 #ffffff0a;
+}
+
+.exit-dialog-victory .exit-dialog-title {
+    color: #e8dcc2;
+
+    font-size: 26px;
+    letter-spacing: 2px;
+
+    margin-bottom: 18px;
+}
+
+.exit-dialog-victory .exit-dialog-description {
+    color: #d5c8be;
+
+    font-size: 15px;
+
+    margin-bottom: 30px;
+}
+
+
+/* =========================
+   マッチ終了ボタン
+========================= */
+
+.exit-dialog-finish {
+    flex: 0 1 240px;
+
+    background: linear-gradient(
+        180deg,
+        #62513f,
+        #44362e
+    );
+
+    color: #f4e6ce;
+
+    border: 1px solid #b49a75;
+
+    min-height: 48px;
+}
+
+.exit-dialog-finish:hover:not(:disabled) {
+    background: linear-gradient(
+        180deg,
+        #79644c,
+        #594639
+    );
+
+    border-color: #e1c59c;
+}
+
+
+/* =========================
+   表示アニメーション
+========================= */
+
+@keyframes exit-dialog-appear {
+
+    from {
+        opacity: 0;
+        transform:
+            translateY(8px)
+            scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform:
+            translateY(0)
+            scale(1);
+    }
+}
+
+
+/* =========================
+   小さい画面
+========================= */
+
+@media (max-width: 600px) {
+
+    .exit-dialog {
+        padding: 26px 18px;
+    }
+
+    .exit-dialog-title {
+        font-size: 19px;
+    }
+
+    .exit-dialog-description {
+        font-size: 13px;
+    }
+
+    .exit-dialog-actions {
+        gap: 8px;
+    }
+
+    .exit-dialog-button {
+        padding: 12px 8px;
+        font-size: 13px;
+    }
+
+    .exit-dialog-victory {
+        padding: 32px 20px;
+    }
+
+    .exit-dialog-victory
+    .exit-dialog-title {
+        font-size: 22px;
+        letter-spacing: 1px;
+    }
+
+    .exit-dialog-victory
+    .exit-dialog-description {
+        font-size: 13px;
+    }
+}
+
+
+/* =========================
+   アニメーション軽減設定
+========================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .exit-dialog[open] {
+        animation: none;
+    }
+
+    .exit-dialog-button {
+        transition: none;
+    }
+}
