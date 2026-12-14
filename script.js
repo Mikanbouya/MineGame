@@ -1,3 +1,4 @@
+
 import {
     db,
     runTransaction,
@@ -7,7 +8,7 @@ import {
 import { createMatchmaking } from "./matchmaking.js?v=2";
 import { createChat } from "./chat.js?v=1";
 import { createProfileSync } from "./profile-sync.js?v=1";
-import { createRoomManager } from "./room.js?v=1";
+import { createRoomManager } from "./room.js?v=2";
 
 import {
     MAX_STAMINA,
@@ -20,8 +21,16 @@ import {
     confirmMines,
     endMove,
     advancePhase,
-    voteRematch
-} from "./game.js?v=1";
+    voteRematch,
+    handleTimeout,
+    sameTimedPhase
+} from "./game.js?v=2";
+
+import {
+    createTimer,
+    serverNow,
+    isTimeExpired
+} from "./timer.js?v=1";
 
 const $ = id => document.getElementById(id);
 
@@ -31,9 +40,15 @@ let matchmaking;
 
 let selectedMines = [];
 let phaseTimer;
+let warningTimer;
 let busy = false;
 
+let lastWarningKey = "";
+
+
+// ========================================
 // ルーム管理
+// ========================================
 
 const room = createRoomManager({
 
@@ -60,7 +75,10 @@ const room = createRoomManager({
         state = next;
 
         render();
+
         handlePhaseTimer();
+
+        checkTimeoutWarning();
 
         if (!chat.active) {
 
@@ -74,7 +92,10 @@ const room = createRoomManager({
     }
 });
 
+
+// ========================================
 // プロフィール同期
+// ========================================
 
 const {
     saveMyProfile,
@@ -103,7 +124,10 @@ const {
     }
 });
 
+
+// ========================================
 // チャット連携
+// ========================================
 
 const chat = createChat({
 
@@ -117,7 +141,241 @@ const chat = createChat({
         getPlayerProfile(playerUid)
 });
 
+
+// ========================================
+// タイマー連携
+// ========================================
+
+const timer = createTimer({
+
+    getState: () => state,
+
+    onTimeout: processTimeout,
+
+    onError: message => {
+
+        if (state) {
+
+            $("message").textContent = message;
+        }
+    }
+});
+
+
+// ========================================
+// 時間切れ処理
+// ========================================
+
+async function processTimeout(expected) {
+
+    if (
+        !state ||
+        !room.gameRef ||
+        !sameTimedPhase(state, expected) ||
+        !isTimeExpired(state)
+    ) return;
+
+    const timeoutUid =
+        state.phase === "mine"
+            ? state.mineUid
+            : state.moveUid;
+
+    const isMyTimeout =
+        timeoutUid === uid;
+
+    // 操作側の端末を優先する
+    // 相手側は2秒後に予備処理を行う
+
+    if (
+        !isMyTimeout &&
+        serverNow() < expected.deadline + 2000
+    ) return;
+
+    const currentGameRef = room.gameRef;
+
+    const mines =
+        isMyTimeout && state.phase === "mine"
+            ? selectedMines.map(m => ({ ...m }))
+            : [];
+
+    // Firebaseの再試行でも
+    // 同じ乱数列を使用する
+
+    const seed =
+        Math.floor(Math.random() * 4294967296);
+
+    await runTransaction(
+        currentGameRef,
+        s => {
+
+            if (
+                !s ||
+                s.departedUid ||
+                !sameTimedPhase(s, expected)
+            ) return;
+
+            if (
+                s.mineUid !== uid &&
+                s.moveUid !== uid
+            ) return;
+
+            let randomState = seed;
+
+            const random = () => {
+
+                randomState = (
+                    Math.imul(
+                        1664525,
+                        randomState
+                    ) + 1013904223
+                ) >>> 0;
+
+                return randomState / 4294967296;
+            };
+
+            return handleTimeout(
+                s,
+                expected,
+                mines,
+                random
+            );
+        },
+        { applyLocally: false }
+    );
+}
+
+
+// ========================================
+// TIMEOUT警告
+// ========================================
+
+const timeoutWarning =
+    document.createElement("div");
+
+timeoutWarning.id = "timeoutWarning";
+timeoutWarning.hidden = true;
+
+timeoutWarning.setAttribute(
+    "role",
+    "status"
+);
+
+timeoutWarning.style.cssText = `
+    position: fixed;
+    top: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 9999;
+
+    width: min(420px, calc(100vw - 32px));
+    box-sizing: border-box;
+
+    padding: 18px 22px;
+
+    background: #29191e;
+    border: 1px solid #a64b53;
+    border-left: 4px solid #ed646b;
+    border-radius: 10px;
+
+    color: #f0e4df;
+    text-align: left;
+
+    box-shadow: 0 10px 35px #0008;
+
+    pointer-events: none;
+`;
+
+timeoutWarning.innerHTML = `
+    <div style="
+        color: #f0787e;
+        font-size: 12px;
+        font-weight: bold;
+        letter-spacing: 3px;
+        margin-bottom: 8px;
+    ">
+        TIMEOUT
+    </div>
+
+    <div style="
+        font-size: 16px;
+        font-weight: bold;
+        margin-bottom: 8px;
+    ">
+        制限時間を超過しました
+    </div>
+
+    <div style="
+        font-size: 12px;
+        line-height: 1.8;
+        color: #d5c5c5;
+    ">
+        今回は自動操作でターンを進行します。<br>
+        次の時間切れで敗北となります。
+    </div>
+`;
+
+document.body.appendChild(timeoutWarning);
+
+
+function hideTimeoutWarning() {
+
+    clearTimeout(warningTimer);
+
+    timeoutWarning.hidden = true;
+}
+
+
+function checkTimeoutWarning() {
+
+    if (
+        !state ||
+        state.departedUid ||
+        state.phase === "over"
+    ) {
+
+        hideTimeoutWarning();
+
+        return;
+    }
+
+    if (
+        state.lastTimeoutUid !== uid ||
+        state.lastTimeoutCount !== 1 ||
+        !state.lastTimeoutAt
+    ) return;
+
+    const warningKey = [
+        room.id,
+        state.match,
+        state.lastTimeoutUid,
+        state.lastTimeoutAt
+    ].join(":");
+
+    if (lastWarningKey === warningKey) return;
+
+    lastWarningKey = warningKey;
+
+    // 古い警告は表示しない
+
+    const elapsed =
+        serverNow() - state.lastTimeoutAt;
+
+    if (elapsed > 3000) return;
+
+    clearTimeout(warningTimer);
+
+    timeoutWarning.hidden = false;
+
+    warningTimer = setTimeout(
+        hideTimeoutWarning,
+        3000
+    );
+}
+
+
+// ========================================
 // Firebase接続
+// ========================================
 
 $("create").disabled = true;
 $("join").disabled = true;
@@ -133,7 +391,8 @@ try {
         onMatched: startOnlineRoom
     });
 
-    $("lobbyMessage").textContent = "接続完了！";
+    $("lobbyMessage").textContent =
+        "接続完了！";
 
     $("create").disabled = false;
     $("join").disabled = false;
@@ -141,11 +400,17 @@ try {
 
 } catch (error) {
 
-    $("lobbyMessage").textContent = error.message;
-    $("titleMessage").textContent = error.message;
+    $("lobbyMessage").textContent =
+        error.message;
+
+    $("titleMessage").textContent =
+        error.message;
 }
 
+
+// ========================================
 // オンライン対戦
+// ========================================
 
 $("playOnline").onclick = () => {
 
@@ -156,16 +421,22 @@ $("playOnline").onclick = () => {
     matchmaking.start();
 };
 
+
 async function startOnlineRoom(assignment) {
 
     await room.startOnline(assignment);
 
-    document.body.classList.remove("title-active");
+    document.body.classList.remove(
+        "title-active"
+    );
 
     startRoom();
 }
 
+
+// ========================================
 // フレンドルーム作成
+// ========================================
 
 $("create").onclick = async () => {
 
@@ -190,7 +461,10 @@ $("create").onclick = async () => {
     }
 };
 
+
+// ========================================
 // フレンドルーム参加
+// ========================================
 
 $("join").onclick = async () => {
 
@@ -208,7 +482,8 @@ $("join").onclick = async () => {
 
     busy = true;
 
-    $("lobbyMessage").textContent = "参加中...";
+    $("lobbyMessage").textContent =
+        "参加中...";
 
     try {
 
@@ -229,7 +504,10 @@ $("join").onclick = async () => {
     }
 };
 
+
+// ========================================
 // 対戦開始
+// ========================================
 
 function startRoom() {
 
@@ -241,20 +519,31 @@ function startRoom() {
             ? "ONLINE MATCH"
             : "ROOM : " + room.id;
 
+    lastWarningKey = "";
+
+    hideTimeoutWarning();
+
     room.watch();
+
+    timer.start();
 }
 
+
+// ========================================
 // プレイヤー判定
+// ========================================
 
 function isMineSide() {
 
     return state && state.mineUid === uid;
 }
 
+
 function isMoveSide() {
 
     return state && state.moveUid === uid;
 }
+
 
 function opponentUid() {
 
@@ -265,9 +554,13 @@ function opponentUid() {
         : state.mineUid;
 }
 
-// 結果表示
 
-const resultPanel = document.createElement("div");
+// ========================================
+// 結果表示
+// ========================================
+
+const resultPanel =
+    document.createElement("div");
 
 resultPanel.id = "resultPanel";
 resultPanel.hidden = true;
@@ -283,9 +576,13 @@ resultPanel.style.cssText = `
 
 $("message").before(resultPanel);
 
+
 function distanceText(value) {
 
-    if (value === undefined || value === null) {
+    if (
+        value === undefined ||
+        value === null
+    ) {
 
         return "未挑戦";
     }
@@ -295,6 +592,7 @@ function distanceText(value) {
     return value + " / 9";
 }
 
+
 function showResults() {
 
     resultPanel.hidden = false;
@@ -302,7 +600,8 @@ function showResults() {
 
     const results = state.results || {};
 
-    const heading = document.createElement("h3");
+    const heading =
+        document.createElement("h3");
 
     heading.style.cssText = `
         color: #edc15f;
@@ -317,7 +616,31 @@ function showResults() {
 
     resultPanel.appendChild(heading);
 
-    const scores = document.createElement("div");
+    // 時間切れによる試合終了
+
+    if (
+        state.phase === "over" &&
+        state.defeatReason === "timeout"
+    ) {
+
+        const reason =
+            document.createElement("div");
+
+        reason.style.cssText = `
+            color: #f0787e;
+            font-size: 12px;
+            letter-spacing: 1px;
+            margin-bottom: 14px;
+        `;
+
+        reason.textContent =
+            "TIMEOUT — 時間切れによる決着";
+
+        resultPanel.appendChild(reason);
+    }
+
+    const scores =
+        document.createElement("div");
 
     scores.style.cssText = `
         display: grid;
@@ -326,13 +649,18 @@ function showResults() {
     `;
 
     const players = [
+
         {
             name: getPlayerProfile(uid).name,
             value: results[uid],
             color: "#edc15f"
         },
+
         {
-            name: getPlayerProfile(opponentUid()).name,
+            name: getPlayerProfile(
+                opponentUid()
+            ).name,
+
             value: results[opponentUid()],
             color: "#8ed6ff"
         }
@@ -340,7 +668,8 @@ function showResults() {
 
     for (const player of players) {
 
-        const box = document.createElement("div");
+        const box =
+            document.createElement("div");
 
         box.style.cssText = `
             background: #11151d;
@@ -348,11 +677,13 @@ function showResults() {
             border-radius: 6px;
         `;
 
-        const name = document.createElement("div");
+        const name =
+            document.createElement("div");
 
         name.textContent = player.name;
 
-        const score = document.createElement("div");
+        const score =
+            document.createElement("div");
 
         score.textContent =
             distanceText(player.value);
@@ -373,7 +704,10 @@ function showResults() {
     resultPanel.appendChild(scores);
 }
 
+
+// ========================================
 // 盤面描画
+// ========================================
 
 function renderBoard() {
 
@@ -384,6 +718,8 @@ function renderBoard() {
     board.innerHTML = "";
 
     const mines = state.mines || [];
+
+    const expired = isTimeExpired(state);
 
     $("role").textContent =
         isMineSide()
@@ -409,15 +745,23 @@ function renderBoard() {
 
         for (let x = 0; x < 8; x++) {
 
-            const cell = document.createElement("div");
+            const cell =
+                document.createElement("div");
 
             cell.className = "cell";
 
-            const column = String.fromCharCode(65 + x);
+            const column =
+                String.fromCharCode(65 + x);
 
             cell.title =
                 column +
-                (y === 0 ? "S" : y === 9 ? "G" : y);
+                (
+                    y === 0
+                        ? "S"
+                        : y === 9
+                            ? "G"
+                            : y
+                );
 
             if (y === 0) {
 
@@ -467,7 +811,9 @@ function renderBoard() {
 
                 if (isExitLocked(state)) {
 
-                    cell.classList.add("explosion");
+                    cell.classList.add(
+                        "explosion"
+                    );
                 }
             }
 
@@ -479,13 +825,18 @@ function renderBoard() {
                 cell.classList.add("player");
                 cell.textContent = "●";
 
-                if (actualMine && revealMines) {
+                if (
+                    actualMine &&
+                    revealMines
+                ) {
 
                     cell.textContent = "💥";
 
                     if (isExitLocked(state)) {
 
-                        cell.classList.add("explosion");
+                        cell.classList.add(
+                            "explosion"
+                        );
                     }
                 }
             }
@@ -494,19 +845,24 @@ function renderBoard() {
                 isMoveSide() &&
                 state.phase === "move" &&
                 !state.departedUid &&
+                !expired &&
                 canMove(state, x, y)
             ) {
 
                 cell.classList.add("movable");
             }
 
-            cell.onclick = () => clickCell(x, y);
+            cell.onclick =
+                () => clickCell(x, y);
 
             board.appendChild(cell);
         }
     }
 
+
+    // ====================================
     // 操作ボタン
+    // ====================================
 
     $("confirm").hidden =
         !isMineSide() ||
@@ -514,14 +870,16 @@ function renderBoard() {
         Boolean(state.departedUid);
 
     $("confirm").disabled =
-        selectedMines.length !== 2;
+        selectedMines.length !== 2 ||
+        expired;
 
     $("end").hidden =
         !isMoveSide() ||
         state.phase !== "move" ||
         Boolean(state.departedUid);
 
-    $("end").disabled = !state.moved;
+    $("end").disabled =
+        !state.moved || expired;
 
     $("restart").hidden =
         state.phase !== "over" ||
@@ -539,19 +897,26 @@ function renderBoard() {
             ? state.mineVote
             : state.moveVote;
 
-    const exitLocked = isExitLocked(state);
+    const exitLocked =
+        isExitLocked(state);
 
     $("restart").disabled =
         Boolean(myVote) || exitLocked;
 
     $("leave").disabled = exitLocked;
+
     $("nextMatch").disabled = exitLocked;
 
+
+    // ====================================
     // 相手の退出
+    // ====================================
 
     if (state.departedUid) {
 
-        $("phase").textContent = "対戦終了";
+        $("phase").textContent =
+            "対戦終了";
+
         $("status").textContent = "";
 
         if (state.forfeitedUid) {
@@ -596,7 +961,10 @@ function renderBoard() {
         return;
     }
 
+
+    // ====================================
     // 状態表示
+    // ====================================
 
     if (state.phase === "waiting") {
 
@@ -668,6 +1036,18 @@ function renderBoard() {
                     ? "🏆 あなたの勝利！"
                     : "あなたの敗北...";
 
+        // 時間切れによる決着
+
+        if (
+            state.defeatReason === "timeout"
+        ) {
+
+            $("status").textContent =
+                state.winner === uid
+                    ? "相手が2回時間切れになりました"
+                    : "2回の時間切れによる敗北";
+        }
+
         showResults();
 
         if (!exitLocked) {
@@ -677,7 +1057,10 @@ function renderBoard() {
     }
 }
 
+
+// ========================================
 // Firebase更新
+// ========================================
 
 async function changeGame(update) {
 
@@ -709,14 +1092,18 @@ async function changeGame(update) {
     }
 }
 
+
+// ========================================
 // マスクリック
+// ========================================
 
 function clickCell(x, y) {
 
     if (
         !state ||
         busy ||
-        state.departedUid
+        state.departedUid ||
+        isTimeExpired(state)
     ) return;
 
     if (
@@ -738,7 +1125,8 @@ function clickCell(x, y) {
         isMoveSide()
     ) {
 
-        const expected = currentTurn(state);
+        const expected =
+            currentTurn(state);
 
         changeGame(s => {
 
@@ -753,20 +1141,25 @@ function clickCell(x, y) {
     }
 }
 
+
+// ========================================
 // 地雷設置完了
+// ========================================
 
 $("confirm").onclick = () => {
 
     if (
         !state ||
-        selectedMines.length !== 2
+        selectedMines.length !== 2 ||
+        isTimeExpired(state)
     ) return;
 
     const mines = selectedMines.map(
         m => ({ ...m })
     );
 
-    const expected = currentTurn(state);
+    const expected =
+        currentTurn(state);
 
     changeGame(s => {
 
@@ -779,13 +1172,20 @@ $("confirm").onclick = () => {
     });
 };
 
+
+// ========================================
 // 手動ターン終了
+// ========================================
 
 $("end").onclick = () => {
 
-    if (!state) return;
+    if (
+        !state ||
+        isTimeExpired(state)
+    ) return;
 
-    const expected = currentTurn(state);
+    const expected =
+        currentTurn(state);
 
     changeGame(s => {
 
@@ -797,7 +1197,10 @@ $("end").onclick = () => {
     });
 };
 
-// 自動進行
+
+// ========================================
+// 自動フェーズ進行
+// ========================================
 
 function handlePhaseTimer() {
 
@@ -807,16 +1210,24 @@ function handlePhaseTimer() {
 
     if (state.phase === "over") {
 
-        if (state.phaseUntil > Date.now()) {
+        if (state.phaseUntil > serverNow()) {
 
             phaseTimer = setTimeout(() => {
 
-                if (state && state.phase === "over") {
+                if (
+                    state &&
+                    state.phase === "over"
+                ) {
 
                     render();
+
+                    if (isExitLocked(state)) {
+
+                        handlePhaseTimer();
+                    }
                 }
 
-            }, state.phaseUntil - Date.now() + 50);
+            }, state.phaseUntil - serverNow() + 50);
         }
 
         return;
@@ -827,20 +1238,26 @@ function handlePhaseTimer() {
         state.phase !== "roundEnd"
     ) return;
 
-    const expected = {
-        ...currentTurn(state),
-        phase: state.phase
-    };
+    const expected =
+        currentTurn(state);
 
-    const currentGameRef = room.gameRef;
+    const currentGameRef =
+        room.gameRef;
+
+    if (!currentGameRef) return;
 
     const delay = Math.max(
         0,
-        (state.phaseUntil || Date.now()) -
-        Date.now()
-    );
+        (state.phaseUntil || serverNow()) -
+        serverNow()
+    ) + 50;
 
     phaseTimer = setTimeout(async () => {
+
+        if (
+            !state ||
+            room.gameRef !== currentGameRef
+        ) return;
 
         try {
 
@@ -860,12 +1277,38 @@ function handlePhaseTimer() {
 
             $("message").textContent =
                 error.message;
+
+        } finally {
+
+            // 通信遅延などで進行できなかった
+            // 場合は再試行する
+
+            if (
+                state &&
+                room.gameRef === currentGameRef &&
+                !state.departedUid &&
+                state.match === expected.match &&
+                state.round === expected.round &&
+                state.turn === expected.turn &&
+                state.phase === expected.phase
+            ) {
+
+                clearTimeout(phaseTimer);
+
+                phaseTimer = setTimeout(
+                    handlePhaseTimer,
+                    500
+                );
+            }
         }
 
     }, delay);
 }
 
+
+// ========================================
 // 再戦表示
+// ========================================
 
 function showRematchStatus() {
 
@@ -896,7 +1339,10 @@ function showRematchStatus() {
     }
 }
 
+
+// ========================================
 // 再戦投票
+// ========================================
 
 $("restart").onclick = () => {
 
@@ -920,9 +1366,18 @@ $("restart").onclick = () => {
     });
 };
 
+
+// ========================================
 // ルーム情報リセット
+// ========================================
 
 function resetRoom() {
+
+    timer.stop();
+
+    hideTimeoutWarning();
+
+    lastWarningKey = "";
 
     chat.reset();
 
@@ -948,7 +1403,9 @@ function resetRoom() {
     $("game").hidden = true;
     $("lobby").hidden = false;
 
-    document.body.classList.add("title-active");
+    document.body.classList.add(
+        "title-active"
+    );
 
     if (
         window.MineGameUI &&
@@ -969,7 +1426,10 @@ function resetRoom() {
     }
 }
 
+
+// ========================================
 // 次の相手と対戦
+// ========================================
 
 $("nextMatch").onclick = async () => {
 
@@ -988,15 +1448,19 @@ $("nextMatch").onclick = async () => {
 
     busy = true;
 
-    const previousOpponent = opponentUid();
-    const expectedMatch = state.match;
+    const previousOpponent =
+        opponentUid();
+
+    const expectedMatch =
+        state.match;
 
     try {
 
-        const success = await room.notifyDeparture(
-            expectedMatch,
-            false
-        );
+        const success =
+            await room.notifyDeparture(
+                expectedMatch,
+                false
+            );
 
         if (!success) {
 
@@ -1023,7 +1487,10 @@ $("nextMatch").onclick = async () => {
     }
 };
 
+
+// ========================================
 // 退出
+// ========================================
 
 $("leave").onclick = async () => {
 
@@ -1034,7 +1501,8 @@ $("leave").onclick = async () => {
         isExitLocked(state)
     ) return;
 
-    const expectedMatch = state.match;
+    const expectedMatch =
+        state.match;
 
     const inProgress =
         state.phase !== "over" &&
@@ -1055,10 +1523,11 @@ $("leave").onclick = async () => {
 
     try {
 
-        const success = await room.notifyDeparture(
-            expectedMatch,
-            inProgress
-        );
+        const success =
+            await room.notifyDeparture(
+                expectedMatch,
+                inProgress
+            );
 
         if (!success) {
 
@@ -1081,7 +1550,10 @@ $("leave").onclick = async () => {
     }
 };
 
+
+// ========================================
 // 新UI描画
+// ========================================
 
 function updateModernUI() {
 
@@ -1091,23 +1563,32 @@ function updateModernUI() {
         !window.MineProfile
     ) return;
 
-    const me = getPlayerProfile(uid);
+    const me =
+        getPlayerProfile(uid);
 
-    const opponent = getPlayerProfile(
-        opponentUid()
-    );
+    const opponent =
+        getPlayerProfile(
+            opponentUid()
+        );
 
-    const runner = getPlayerProfile(
-        state.moveUid
-    );
+    const runner =
+        getPlayerProfile(
+            state.moveUid
+        );
 
     MineGameUI.render({
+
         me,
         opponent,
+
         runnerSkin: runner.skin,
+
         stamina: state.stamina,
+
         phase: state.phase,
-        departed: Boolean(state.departedUid)
+
+        departed:
+            Boolean(state.departedUid)
     });
 
     const resultArea =
@@ -1127,7 +1608,10 @@ function updateModernUI() {
             : "あなたは移動側";
 }
 
+
+// ========================================
 // 描画処理の統合
+// ========================================
 
 function render() {
 
@@ -1138,9 +1622,17 @@ function render() {
     watchMatchProfiles();
 
     updateModernUI();
+
+    // プロフィール描画後に
+    // タイマーを中央へ再配置
+
+    timer.render();
 }
 
+
+// ========================================
 // プロフィール変更イベント
+// ========================================
 
 window.addEventListener(
     "mine-profile-change",
@@ -1169,7 +1661,10 @@ window.addEventListener(
     }
 );
 
+
+// ========================================
 // Firebase接続後の初回保存
+// ========================================
 
 if (uid && window.MineProfile) {
 
