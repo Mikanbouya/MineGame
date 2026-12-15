@@ -1,3 +1,4 @@
+
 import {
     db,
     ref,
@@ -9,7 +10,14 @@ export function createProfileSync({
     getUid,
     getState,
     onUpdate,
-    onError
+    onError,
+    getLanguage = () =>
+        window.MineLanguage?.get?.()
+        ?? (
+            document.documentElement.lang === "ja"
+                ? "ja"
+                : "en"
+        )
 }) {
 
     const profileCache = new Map();
@@ -17,13 +25,29 @@ export function createProfileSync({
 
     let saveQueue = Promise.resolve();
 
+
+    // ========================================
+    // 共通言語管理
+    // ========================================
+
+    function tr(ja, en) {
+
+        return getLanguage() === "ja"
+            ? ja
+            : en;
+    }
+
+
+    // ========================================
     // 自分のプロフィール保存
+    // ========================================
 
     function saveMyProfile() {
 
         const uid = getUid();
 
         if (!uid || !window.MineProfile) {
+
             return Promise.resolve();
         }
 
@@ -32,7 +56,9 @@ export function createProfileSync({
         profileCache.set(uid, profile);
 
         saveQueue = saveQueue
+
             .catch(() => {})
+
             .then(async () => {
 
                 await set(
@@ -44,6 +70,7 @@ export function createProfileSync({
                 );
 
             })
+
             .catch(error => {
 
                 console.error(
@@ -52,21 +79,30 @@ export function createProfileSync({
                 );
 
                 onError?.(
-                    "プロフィールの同期に失敗しました"
+                    tr(
+                        "プロフィールの同期に失敗しました",
+                        "Failed to synchronize your profile."
+                    )
                 );
             });
 
         return saveQueue;
     }
 
+
+    // ========================================
     // プレイヤーのプロフィール取得
+    // ========================================
 
     function getPlayerProfile(playerUid) {
 
         if (!playerUid) {
 
             return {
-                name: "WAITING...",
+                name: tr(
+                    "参加待ち...",
+                    "WAITING..."
+                ),
                 skin: "pawn"
             };
         }
@@ -85,7 +121,10 @@ export function createProfileSync({
         };
     }
 
+
+    // ========================================
     // プロフィール監視解除
+    // ========================================
 
     function stopProfileListeners() {
 
@@ -96,14 +135,19 @@ export function createProfileSync({
         }
 
         profileListeners.clear();
+
         profileCache.clear();
     }
 
+
+    // ========================================
     // 対戦相手のプロフィール監視
+    // ========================================
 
     function watchMatchProfiles() {
 
         const state = getState();
+
         const uid = getUid();
 
         if (
@@ -118,6 +162,7 @@ export function createProfileSync({
                 state.moveUid
             ].filter(Boolean)
         );
+
 
         // 不要な監視を解除
 
@@ -140,6 +185,7 @@ export function createProfileSync({
             }
         }
 
+
         // 相手のプロフィールを監視
 
         for (const playerUid of players) {
@@ -151,10 +197,12 @@ export function createProfileSync({
             ) continue;
 
             const unsubscribe = onValue(
+
                 ref(
                     db,
                     `profiles/${playerUid}`
                 ),
+
                 snapshot => {
 
                     const currentState = getState();
@@ -168,7 +216,9 @@ export function createProfileSync({
                     ) return;
 
                     profileCache.set(
+
                         playerUid,
+
                         window.MineProfile.normalize(
                             snapshot.val()
                         )
@@ -176,6 +226,7 @@ export function createProfileSync({
 
                     onUpdate?.();
                 },
+
                 error => {
 
                     console.error(
@@ -192,10 +243,20 @@ export function createProfileSync({
         }
     }
 
+
+    // ========================================
+    // 外部公開
+    // ========================================
+
     return {
+
         saveMyProfile,
+
         getPlayerProfile,
+
         stopProfileListeners,
+
         watchMatchProfiles
+
     };
 }
