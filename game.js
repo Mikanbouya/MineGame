@@ -3,7 +3,7 @@ import {
     serverNow,
     createDeadline,
     isTimeExpired
-} from "./timer.js?v=1";
+} from "./timer.js?v=2";
 
 export const MAX_STAMINA = 5;
 export const MAX_TIMEOUTS = 2;
@@ -28,6 +28,9 @@ export function initialState(
         playerX: 3,
         playerY: 0,
         safeY: 0,
+
+        turnStartX: 3,
+        turnStartY: 0,
 
         stamina: MAX_STAMINA,
         mines: [],
@@ -165,10 +168,63 @@ function canOperate(s, expected) {
 
 
 // ========================================
+// ターン開始位置判定
+// ========================================
+
+function hasTurnStart(s) {
+
+    return (
+        Number.isInteger(s.turnStartX) &&
+        Number.isInteger(s.turnStartY)
+    );
+}
+
+function isTurnStart(s, x, y) {
+
+    if (!hasTurnStart(s)) return false;
+
+    return (
+        x === s.turnStartX &&
+        y === s.turnStartY
+    );
+}
+
+
+// ========================================
+// 移動完了可能判定
+// ========================================
+
+export function canEndMove(s) {
+
+    if (
+        !s ||
+        s.phase !== "move" ||
+        s.departedUid ||
+        !s.moved
+    ) return false;
+
+    // 旧バージョンの対戦データとの互換性
+
+    if (!hasTurnStart(s)) {
+
+        return Boolean(s.moved);
+    }
+
+    return !isTurnStart(
+        s,
+        s.playerX,
+        s.playerY
+    );
+}
+
+
+// ========================================
 // 移動可能判定
 // ========================================
 
 export function canMove(s, x, y) {
+
+    if (!s) return false;
 
     if (
         !Number.isInteger(x) ||
@@ -189,7 +245,19 @@ export function canMove(s, x, y) {
 
     const cost = dy === 1 ? 2 : 1;
 
-    return s.stamina >= cost;
+    if (s.stamina < cost) return false;
+
+    const remaining = s.stamina - cost;
+
+    // スタミナを使い切って
+    // 開始位置に戻ることは禁止
+
+    if (
+        remaining === 0 &&
+        isTurnStart(s, x, y)
+    ) return false;
+
+    return true;
 }
 
 
@@ -323,6 +391,10 @@ export function finishRound(s, winner) {
 
 export function finishTurn(s) {
 
+    // 開始位置のまま終了することは禁止
+
+    if (!canEndMove(s)) return;
+
     s.deadline = 0;
 
     const hit = (s.mines || []).some(
@@ -361,7 +433,10 @@ function applyMove(s, x, y) {
     s.playerX = x;
     s.playerY = y;
 
-    s.moved = true;
+    // 開始位置に戻った場合は
+    // 移動完了できない状態に戻す
+
+    s.moved = !isTurnStart(s, x, y);
 
     if (y === 9) {
 
@@ -417,6 +492,11 @@ function applyMines(s, mines) {
 
     s.stamina = MAX_STAMINA;
     s.moved = false;
+
+    // 移動ターン開始時の座標を記録
+
+    s.turnStartX = s.playerX;
+    s.turnStartY = s.playerY;
 
     return startTimedPhase(s, "move");
 }
@@ -475,7 +555,7 @@ export function endMove(
         !canOperate(s, expected) ||
         s.moveUid !== uid ||
         s.phase !== "move" ||
-        !s.moved
+        !canEndMove(s)
     ) return;
 
     return finishTurn(s);
@@ -532,7 +612,9 @@ function completeRandomMines(
             }
 
             const duplicate = mines.some(
-                m => m.x === x && m.y === y
+                m =>
+                    m.x === x &&
+                    m.y === y
             );
 
             if (!duplicate) {
@@ -595,7 +677,9 @@ function getRandomMove(
         }
 
     ].filter(
-        m => canMove(s, m.x, m.y)
+        m =>
+            canMove(s, m.x, m.y) &&
+            !isTurnStart(s, m.x, m.y)
     );
 
     if (candidates.length === 0) {
@@ -716,37 +800,45 @@ export function handleTimeout(
 
     if (s.phase === "move") {
 
-        // 既に移動していれば終了
+        // 開始位置以外にいれば終了
 
-        if (s.moved) {
+        if (canEndMove(s)) {
 
             return finishTurn(s);
         }
 
-
-        // 一度も移動していなければ
-        // ランダムに1歩移動
+        // 一度も移動していない場合
+        // または開始位置に戻っている場合
+        // ランダムに1マス移動する
 
         const move = getRandomMove(
             s,
             random
         );
 
-        if (move) {
+        if (!move) {
 
-            s = applyMove(
+            // 異常な対戦データの場合も
+            // 開始位置での終了は認めない
+
+            return finishTimeoutDefeat(
                 s,
-                move.x,
-                move.y
+                timeoutUid
             );
+        }
 
-            // ゴールやスタミナ切れの場合は
-            // 既にフェーズが進んでいる
+        s = applyMove(
+            s,
+            move.x,
+            move.y
+        );
 
-            if (s.phase !== "move") {
+        // ゴールやスタミナ切れの場合は
+        // 既にフェーズが進んでいる
 
-                return s;
-            }
+        if (s.phase !== "move") {
+
+            return s;
         }
 
         return finishTurn(s);
@@ -779,6 +871,9 @@ export function advancePhase(s, expected) {
         s.stamina = MAX_STAMINA;
         s.moved = false;
 
+        s.turnStartX = s.playerX;
+        s.turnStartY = s.playerY;
+
         s.turn++;
 
         return startTimedPhase(
@@ -803,6 +898,9 @@ export function advancePhase(s, expected) {
         s.playerX = 3;
         s.playerY = 0;
         s.safeY = 0;
+
+        s.turnStartX = 3;
+        s.turnStartY = 0;
 
         s.stamina = MAX_STAMINA;
 
