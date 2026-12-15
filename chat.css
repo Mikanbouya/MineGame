@@ -1,18 +1,34 @@
+
+/* ========================================
+   MINE MIND
+   CHAT UI v3
+======================================== */
+
+
 /* =========================
    チャットパネル
 ========================= */
 
 #chatPanel {
+    position: relative;
+
     display: flex;
     flex-direction: column;
+
     flex: 1;
+
     min-height: 0;
     min-width: 0;
     width: 100%;
+
+    box-sizing: border-box;
+
     background: #1b181e;
     border: 1px solid var(--border);
     border-radius: 3px;
+
     padding: 10px;
+
     text-align: left;
 }
 
@@ -20,8 +36,12 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+
     gap: 6px;
+
     margin-bottom: 10px;
+
+    flex-shrink: 0;
 }
 
 #chatPanel h2 {
@@ -29,6 +49,7 @@
     font-size: 14px;
     margin: 0;
 }
+
 
 /* =========================
    ミュート
@@ -54,31 +75,50 @@
     text-align: center;
 }
 
+
 /* =========================
    メッセージ一覧
 ========================= */
 
 #chatMessages {
     flex: 1;
+
     min-height: 0;
+    min-width: 0;
+
     overflow-y: auto;
+
     overscroll-behavior: contain;
+
     background: #100e13;
+
     border: 1px solid #39323b;
+
     padding: 8px;
+
     scrollbar-width: thin;
-    scrollbar-color: #62565b #100e13;
+
+    scrollbar-color:
+        #62565b
+        #100e13;
 }
 
 .chat-message {
     display: flex;
     align-items: flex-start;
+
     gap: 9px;
+
     background: #29242c;
+
     border-radius: 3px;
+
     padding: 10px;
+
     margin-bottom: 8px;
+
     overflow-wrap: anywhere;
+
     white-space: pre-wrap;
 }
 
@@ -93,6 +133,7 @@
 .chat-message.my-message {
     background: #38313b;
 }
+
 
 /* =========================
    チャットアイコン
@@ -109,15 +150,19 @@
     flex-shrink: 0;
 
     background: #100e13;
+
     border: 1px solid #62565b;
+
     border-radius: 3px;
 }
 
 .chat-avatar svg {
     width: 90%;
     height: 95%;
+
     pointer-events: none;
 }
+
 
 /* =========================
    チャット内容
@@ -125,16 +170,21 @@
 
 .chat-content {
     flex: 1;
+
     min-width: 0;
 }
 
 .chat-name {
     font-size: 11px;
+
     font-weight: bold;
+
     margin-bottom: 5px;
 
     overflow: hidden;
+
     text-overflow: ellipsis;
+
     white-space: nowrap;
 }
 
@@ -148,50 +198,439 @@
 
 .chat-text {
     color: #eee8e2;
+
     font-size: 13px;
+
     line-height: 1.5;
+
     white-space: pre-wrap;
+
     overflow-wrap: anywhere;
 }
+
 
 /* =========================
    メッセージ入力
 ========================= */
 
 #chatForm {
+    position: relative;
+
     display: flex;
+
+    align-items: stretch;
+
     gap: 5px;
+
     margin-top: 8px;
+
     flex-shrink: 0;
+
+    min-width: 0;
+
+    width: 100%;
+
+    box-sizing: border-box;
 }
 
 #chatInput {
     flex: 1;
+
     min-width: 0;
+
     width: 100%;
+
+    height: 36px;
+
+    box-sizing: border-box;
+
+    margin: 0;
+
     font-size: 13px;
+
     text-align: left;
+
     background: #242027;
-    padding: 10px;
+
+    padding: 8px;
 }
 
 #chatSend {
+    flex-shrink: 0;
+
+    height: 36px;
+
+    min-width: 0;
+
     margin: 0;
-    padding: 8px 12px;
-    font-size: 13px;
+
+    padding: 6px 10px;
+
+    font-size: 12px;
+
+    white-space: nowrap;
+
+    box-sizing: border-box;
 }
+
+#chatSend:disabled {
+    opacity: 0.4;
+
+    cursor: not-allowed;
+}
+
+
+/* ========================================
+   定型文開閉ボタン
+======================================== */
+
+#quickChatToggle {
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    flex: 0 0 32px;
+
+    width: 32px;
+    height: 36px;
+
+    min-width: 0;
+
+    margin: 0;
+    padding: 0;
+
+    box-sizing: border-box;
+
+    background: #29242c;
+
+    border: 1px solid #62565b;
+
+    border-radius: 3px;
+
+    color: #d8cfd1;
+
+    font-size: 15px;
+
+    line-height: 1;
+
+    cursor: pointer;
+
+    user-select: none;
+
+    touch-action: manipulation;
+
+    transition:
+        background-color 150ms ease,
+        border-color 150ms ease;
+}
+
+#quickChatToggle.active {
+    background: #51432e;
+
+    border-color: #c3a56d;
+
+    color: #f0d59e;
+}
+
+#quickChatToggle:disabled {
+    opacity: 0.4;
+
+    cursor: not-allowed;
+}
+
+
+/* ========================================
+   定型文ポップアップ
+
+   absolute配置にすることで
+   盤面やチャット欄のサイズを維持
+======================================== */
+
+#quickChatPanel {
+    position: absolute;
+
+    left: 0;
+    right: 0;
+
+    bottom: calc(100% + 8px);
+
+    z-index: 30;
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 8px;
+
+    width: 100%;
+
+    max-height: 180px;
+
+    overflow-y: auto;
+
+    box-sizing: border-box;
+
+    padding: 10px;
+
+    background: #211d24;
+
+    border: 1px solid #796a73;
+
+    border-radius: 5px;
+
+    box-shadow:
+        0 6px 20px rgba(0, 0, 0, 0.55);
+
+    animation:
+        quickChatOpen 120ms ease-out both;
+}
+
+
+/* =========================
+   閉じているときは完全非表示
+========================= */
+
+#quickChatPanel[hidden] {
+    display: none !important;
+}
+
+
+/* =========================
+   定型文ヘッダー
+========================= */
+
+.quick-chat-header {
+    display: flex;
+
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 6px;
+
+    flex-shrink: 0;
+}
+
+.quick-chat-heading {
+    color: #bdb1b8;
+
+    font-size: 10px;
+
+    font-weight: bold;
+
+    letter-spacing: 1.5px;
+
+    user-select: none;
+}
+
+
+/* =========================
+   閉じるボタン
+========================= */
+
+#quickChatPanel .quick-chat-close {
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    width: 24px;
+    height: 24px;
+
+    min-width: 0;
+
+    flex-shrink: 0;
+
+    margin: 0;
+    padding: 0;
+
+    background: transparent;
+
+    border: 1px solid transparent;
+
+    border-radius: 3px;
+
+    color: #c5b9c0;
+
+    font-size: 19px;
+
+    line-height: 1;
+
+    cursor: pointer;
+
+    touch-action: manipulation;
+}
+
+
+/* =========================
+   定型文一覧
+========================= */
+
+.quick-chat-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(3, minmax(0, 1fr));
+
+    gap: 5px;
+}
+
+#quickChatPanel .quick-chat-button {
+    width: 100%;
+
+    min-width: 0;
+
+    min-height: 34px;
+
+    margin: 0;
+
+    padding: 6px 3px;
+
+    box-sizing: border-box;
+
+    background: #302a34;
+
+    border: 1px solid #62565f;
+
+    border-radius: 3px;
+
+    color: #e8dedf;
+
+    font-size: 11px;
+
+    font-weight: bold;
+
+    line-height: 1.4;
+
+    white-space: normal;
+
+    overflow-wrap: anywhere;
+
+    cursor: pointer;
+
+    user-select: none;
+
+    touch-action: manipulation;
+
+    transition:
+        background-color 120ms ease,
+        border-color 120ms ease;
+}
+
+#quickChatPanel .quick-chat-button:disabled {
+    opacity: 0.4;
+
+    cursor: not-allowed;
+}
+
+
+/* =========================
+   定型文メッセージ
+
+   通常チャットと同じサイズ
+========================= */
+
+.quick-chat-message .chat-text {
+    color: #eee8e2;
+}
+
+
+/* =========================
+   ホバー
+========================= */
+
+@media (hover: hover) {
+
+    #quickChatToggle:hover:not(:disabled) {
+
+        background: #423945;
+
+        border-color: #a0929b;
+    }
+
+    #quickChatToggle.active:hover:not(:disabled) {
+
+        background: #625139;
+
+        border-color: #edc878;
+    }
+
+    #quickChatPanel .quick-chat-button:hover:not(:disabled) {
+
+        background: #51432e;
+
+        border-color: #c3a56d;
+
+        color: #f0d59e;
+    }
+
+    #quickChatPanel .quick-chat-close:hover {
+
+        background: #382c35;
+
+        color: #ffffff;
+    }
+}
+
+
+/* =========================
+   キーボード操作
+========================= */
+
+#quickChatToggle:focus-visible,
+
+#quickChatPanel button:focus-visible {
+
+    outline: 2px solid #edc878;
+
+    outline-offset: 1px;
+}
+
+
+/* =========================
+   開閉アニメーション
+========================= */
+
+@keyframes quickChatOpen {
+
+    from {
+
+        opacity: 0;
+
+        transform: translateY(5px);
+    }
+
+    to {
+
+        opacity: 1;
+
+        transform: translateY(0);
+    }
+}
+
+
+/* =========================
+   チャット状態表示
+========================= */
 
 #chatStatus {
     color: var(--muted);
+
     font-size: 11px;
+
     min-height: 13px;
+
     margin: 5px 0 0;
+
     overflow-wrap: anywhere;
+
+    flex-shrink: 0;
 }
 
 #chatStatus.error {
     color: #ef9299;
 }
+
 
 /* =========================
    スマートフォン
@@ -200,7 +639,66 @@
 @media (max-width: 750px) {
 
     #chatPanel {
+
         height: 260px;
+
         flex: none;
+    }
+
+    #chatInput {
+
+        height: 38px;
+
+        font-size: 16px;
+    }
+
+    #chatSend {
+
+        height: 38px;
+
+        padding: 6px 12px;
+    }
+
+    #quickChatToggle {
+
+        flex-basis: 36px;
+
+        width: 36px;
+
+        height: 38px;
+    }
+
+    #quickChatPanel {
+
+        padding: 8px;
+
+        max-height: 180px;
+    }
+
+    #quickChatPanel .quick-chat-button {
+
+        min-height: 36px;
+
+        font-size: 12px;
+    }
+}
+
+
+/* =========================
+   アニメーション軽減
+========================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+    #quickChatPanel {
+
+        animation: none;
+    }
+
+    #quickChatToggle,
+
+    #quickChatPanel .quick-chat-button {
+
+        transition: none;
     }
 }
