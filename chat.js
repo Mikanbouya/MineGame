@@ -50,6 +50,44 @@ export function createChat({
     let generation = 0;
     let cooldownTimer = null;
 
+    let quickOpen = false;
+
+
+    // ====================================
+    // 定型文開閉ボタン
+    // ====================================
+
+    const quickToggle =
+        document.createElement("button");
+
+    quickToggle.id = "quickChatToggle";
+
+    quickToggle.className =
+        "quick-chat-toggle";
+
+    quickToggle.type = "button";
+
+    quickToggle.textContent = "💬";
+
+    quickToggle.title = "定型文";
+
+    quickToggle.setAttribute(
+        "aria-label",
+        "定型文を開く"
+    );
+
+    quickToggle.setAttribute(
+        "aria-expanded",
+        "false"
+    );
+
+    quickToggle.setAttribute(
+        "aria-controls",
+        "quickChatPanel"
+    );
+
+    quickToggle.disabled = true;
+
 
     // ====================================
     // 定型文パネル生成
@@ -60,10 +98,21 @@ export function createChat({
 
     quickPanel.id = "quickChatPanel";
 
-    quickPanel.className = "quick-chat-panel";
+    quickPanel.className =
+        "quick-chat-panel";
 
     quickPanel.hidden = true;
 
+
+    // ====================================
+    // 定型文ヘッダー
+    // ====================================
+
+    const quickHeader =
+        document.createElement("div");
+
+    quickHeader.className =
+        "quick-chat-header";
 
     const quickHeading =
         document.createElement("div");
@@ -74,10 +123,37 @@ export function createChat({
     quickHeading.textContent =
         "QUICK CHAT";
 
-    quickPanel.appendChild(
+    const quickClose =
+        document.createElement("button");
+
+    quickClose.type = "button";
+
+    quickClose.className =
+        "quick-chat-close";
+
+    quickClose.textContent = "×";
+
+    quickClose.setAttribute(
+        "aria-label",
+        "定型文を閉じる"
+    );
+
+    quickHeader.appendChild(
         quickHeading
     );
 
+    quickHeader.appendChild(
+        quickClose
+    );
+
+    quickPanel.appendChild(
+        quickHeader
+    );
+
+
+    // ====================================
+    // 定型文ボタン一覧
+    // ====================================
 
     const quickGrid =
         document.createElement("div");
@@ -89,9 +165,7 @@ export function createChat({
         quickGrid
     );
 
-
     const quickButtons = [];
-
 
     for (const phrase of QUICK_MESSAGES) {
 
@@ -121,9 +195,115 @@ export function createChat({
     }
 
 
-    // 入力欄の上に定型文を配置
+    // ====================================
+    // 入力欄へ配置
+    // ====================================
 
-    $("chatForm").before(quickPanel);
+    const chatForm = $("chatForm");
+
+    chatForm.prepend(quickToggle);
+
+    chatForm.appendChild(quickPanel);
+
+
+    // ====================================
+    // 定型文パネル開閉
+    // ====================================
+
+    function setQuickOpen(open) {
+
+        quickOpen = Boolean(
+            open &&
+            chatRef &&
+            getState() &&
+            !getState().departedUid
+        );
+
+        quickPanel.hidden = !quickOpen;
+
+        quickToggle.classList.toggle(
+            "active",
+            quickOpen
+        );
+
+        quickToggle.setAttribute(
+            "aria-expanded",
+            String(quickOpen)
+        );
+
+        quickToggle.setAttribute(
+            "aria-label",
+            quickOpen
+                ? "定型文を閉じる"
+                : "定型文を開く"
+        );
+    }
+
+
+    quickToggle.addEventListener(
+        "click",
+        event => {
+
+            event.stopPropagation();
+
+            if (quickToggle.disabled) return;
+
+            setQuickOpen(!quickOpen);
+        }
+    );
+
+
+    quickClose.addEventListener(
+        "click",
+        () => {
+
+            setQuickOpen(false);
+
+            quickToggle.focus();
+        }
+    );
+
+
+    // ====================================
+    // パネル外クリックで閉じる
+    // ====================================
+
+    document.addEventListener(
+        "pointerdown",
+        event => {
+
+            if (!quickOpen) return;
+
+            if (
+                quickPanel.contains(event.target) ||
+                quickToggle.contains(event.target)
+            ) return;
+
+            setQuickOpen(false);
+        }
+    );
+
+
+    // ====================================
+    // ESCキーで閉じる
+    // ====================================
+
+    document.addEventListener(
+        "keydown",
+        event => {
+
+            if (
+                event.key !== "Escape" ||
+                !quickOpen
+            ) return;
+
+            event.preventDefault();
+
+            setQuickOpen(false);
+
+            quickToggle.focus();
+        }
+    );
 
 
     // ====================================
@@ -133,6 +313,7 @@ export function createChat({
     function containsURL(text) {
 
         if (typeof text !== "string") {
+
             return true;
         }
 
@@ -174,28 +355,43 @@ export function createChat({
 
 
     // ====================================
-    // 送信可能判定
+    // 参加状態確認
     // ====================================
 
-    function canSend() {
+    function isChatAvailable() {
 
         const state = getState();
+
         const uid = getUid();
 
         if (
             !state ||
             !chatRef ||
             !uid ||
-            busy ||
             state.departedUid
         ) {
+
             return false;
         }
 
+        return (
+            state.mineUid === uid ||
+            state.moveUid === uid
+        );
+    }
+
+
+    // ====================================
+    // 送信可能判定
+    // ====================================
+
+    function canSend() {
+
         if (
-            state.mineUid !== uid &&
-            state.moveUid !== uid
+            !isChatAvailable() ||
+            busy
         ) {
+
             return false;
         }
 
@@ -203,6 +399,7 @@ export function createChat({
             Date.now() - lastChatTime <
             CHAT_COOLDOWN
         ) {
+
             return false;
         }
 
@@ -216,15 +413,27 @@ export function createChat({
 
     function updateSendButtons() {
 
-        const disabled = !canSend();
+        const available =
+            isChatAvailable();
+
+        const disabled =
+            !canSend();
 
         $("chatSend").disabled =
             disabled;
+
+        quickToggle.disabled =
+            !available;
 
         quickButtons.forEach(button => {
 
             button.disabled = disabled;
         });
+
+        if (!available) {
+
+            setQuickOpen(false);
+        }
 
         quickPanel.classList.toggle(
             "quick-chat-busy",
@@ -387,7 +596,6 @@ export function createChat({
             content.className =
                 "chat-content";
 
-
             const name =
                 document.createElement("div");
 
@@ -402,7 +610,6 @@ export function createChat({
                         : ""
                 );
 
-
             const text =
                 document.createElement("div");
 
@@ -411,7 +618,6 @@ export function createChat({
 
             text.textContent =
                 data.text;
-
 
             content.appendChild(name);
 
@@ -459,17 +665,16 @@ export function createChat({
 
         lastChatTime = 0;
 
+        setQuickOpen(false);
+
         const roomId = getRoomId();
 
         if (!roomId) {
-
-            quickPanel.hidden = true;
 
             updateSendButtons();
 
             return;
         }
-
 
         chatRef = ref(
             db,
@@ -491,18 +696,16 @@ export function createChat({
         );
 
 
-        // 定型文パネルを表示
+        // 初期状態では定型文を閉じる
 
-        quickPanel.hidden = false;
+        setQuickOpen(false);
 
         updateSendButtons();
-
 
         const chatQuery = query(
             chatRef,
             limitToLast(50)
         );
-
 
         unsubscribe = onValue(
             chatQuery,
@@ -580,10 +783,10 @@ export function createChat({
         if (
             !state ||
             !chatRef ||
+            !uid ||
             busy ||
             state.departedUid
         ) return;
-
 
         const isMineSide =
             state.mineUid === uid;
@@ -595,7 +798,6 @@ export function createChat({
             !isMineSide &&
             !isMoveSide
         ) return;
-
 
         const input = $("chatInput");
 
@@ -611,7 +813,6 @@ export function createChat({
                 quickText
             )
         ) return;
-
 
         const text =
             isQuickMessage
@@ -660,18 +861,15 @@ export function createChat({
             return;
         }
 
-
         const currentChatRef =
             chatRef;
 
         const currentGeneration =
             generation;
 
-
         busy = true;
 
         updateSendButtons();
-
 
         try {
 
@@ -700,7 +898,6 @@ export function createChat({
                 currentGeneration
             ) return;
 
-
             lastChatTime = Date.now();
 
 
@@ -715,6 +912,10 @@ export function createChat({
                 input.value = "";
             }
 
+
+            // 送信成功後に定型文を閉じる
+
+            setQuickOpen(false);
 
             clearError();
 
@@ -771,11 +972,9 @@ export function createChat({
 
         chatRef = null;
 
-
         clearTimeout(cooldownTimer);
 
         cooldownTimer = null;
-
 
         history = [];
 
@@ -785,14 +984,12 @@ export function createChat({
 
         lastChatTime = 0;
 
-
         $("muteButton").textContent =
             "🔊 ミュート";
 
         $("muteButton").classList.remove(
             "muted"
         );
-
 
         $("chatMessages").innerHTML = "";
 
@@ -807,7 +1004,7 @@ export function createChat({
 
         // 定型文パネルも初期化
 
-        quickPanel.hidden = true;
+        setQuickOpen(false);
 
         quickPanel.classList.remove(
             "quick-chat-busy",
@@ -825,18 +1022,15 @@ export function createChat({
     $("muteButton").onclick =
         toggleMute;
 
-
     $("chatSend").onclick = () => {
 
         send();
     };
 
-
     $("chatForm").onsubmit = event => {
 
         event.preventDefault();
     };
-
 
     $("chatInput").addEventListener(
         "keydown",
@@ -858,6 +1052,8 @@ export function createChat({
     // ====================================
     // 初期状態
     // ====================================
+
+    setQuickOpen(false);
 
     updateSendButtons();
 
