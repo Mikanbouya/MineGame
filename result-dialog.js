@@ -1,7 +1,13 @@
 
-/* ========================================
-   勝敗結果ダイアログ
-======================================== */
+import {
+    canRematch,
+    remainingRematchTime
+} from "./game.js?v=4";
+
+
+// ========================================
+// 勝敗結果ダイアログ
+// ========================================
 
 export function createResultDialog({
     onFinish,
@@ -13,6 +19,12 @@ export function createResultDialog({
     let currentResultKey = "";
     let processing = false;
     let generation = 0;
+
+    let rematchTimer = null;
+    let currentState = null;
+    let currentUid = "";
+    let currentMode = "friends";
+    let rematchExpired = false;
 
 
     // ====================================
@@ -329,6 +341,226 @@ export function createResultDialog({
 
 
     // ====================================
+    // 再戦投票状態
+    // ====================================
+
+    function getVotes(state, uid) {
+
+        if (!state) {
+
+            return {
+                myVote: "",
+                enemyVote: ""
+            };
+        }
+
+        const isMineSide =
+            state.mineUid === uid;
+
+        return {
+
+            myVote: isMineSide
+                ? state.mineVote
+                : state.moveVote,
+
+            enemyVote: isMineSide
+                ? state.moveVote
+                : state.mineVote
+        };
+    }
+
+
+    // ====================================
+    // 再戦タイマー停止
+    // ====================================
+
+    function stopRematchTimer() {
+
+        if (rematchTimer !== null) {
+
+            clearInterval(rematchTimer);
+
+            rematchTimer = null;
+        }
+    }
+
+
+    // ====================================
+    // 再戦ボタン非表示
+    // ====================================
+
+    function hideRematchButton() {
+
+        rematchButton.hidden = true;
+
+        rematchButton.disabled = true;
+
+        // CSSによる表示の上書きを防止
+
+        rematchButton.style.display =
+            "none";
+    }
+
+
+    // ====================================
+    // 再戦ボタン表示
+    // ====================================
+
+    function showRematchButton() {
+
+        rematchButton.hidden = false;
+
+        rematchButton.style.removeProperty(
+            "display"
+        );
+    }
+
+
+    // ====================================
+    // 再戦カウントダウン更新
+    // ====================================
+
+    function updateRematchCountdown() {
+
+        const state = currentState;
+
+        if (
+            !state ||
+            state.phase !== "over" ||
+            state.departedUid ||
+            typeof onRematch !== "function"
+        ) {
+
+            hideRematchButton();
+
+            stopRematchTimer();
+
+            return;
+        }
+
+        const remaining =
+            remainingRematchTime(state);
+
+        const seconds =
+            Math.ceil(remaining / 1000);
+
+
+        // 受付終了
+
+        if (
+            remaining <= 0 ||
+            !canRematch(state)
+        ) {
+
+            hideRematchButton();
+
+            stopRematchTimer();
+
+            if (
+                remaining <= 0 &&
+                !rematchExpired
+            ) {
+
+                rematchExpired = true;
+
+                if (
+                    Number(state.rematchDeadline) > 0
+                ) {
+
+                    setMessage(
+                        "再戦の受付時間が終了しました。"
+                    );
+                }
+            }
+
+            return;
+        }
+
+
+        // 再戦受付中
+
+        const { myVote } =
+            getVotes(state, currentUid);
+
+        showRematchButton();
+
+        rematchButton.dataset.voted =
+            String(Boolean(myVote));
+
+        rematchButton.disabled =
+            processing ||
+            Boolean(myVote);
+
+
+        // 投票済みでも残り時間を表示
+
+        rematchButton.textContent =
+            myVote
+                ? `再戦待機中 (${seconds})`
+                : `再戦 (${seconds})`;
+
+
+        // 残り3秒で強調表示
+
+        if (seconds <= 3) {
+
+            rematchButton.style.borderColor =
+                "#e76565";
+
+            rematchButton.style.color =
+                "#ff8b8b";
+
+        } else {
+
+            rematchButton.style.removeProperty(
+                "border-color"
+            );
+
+            rematchButton.style.removeProperty(
+                "color"
+            );
+        }
+    }
+
+
+    // ====================================
+    // 再戦タイマー開始
+    // ====================================
+
+    function startRematchTimer() {
+
+        stopRematchTimer();
+
+        updateRematchCountdown();
+
+        if (
+            !currentState ||
+            !dialog.open ||
+            rematchButton.hidden ||
+            !canRematch(currentState)
+        ) {
+
+            return;
+        }
+
+        rematchTimer = setInterval(
+            () => {
+
+                if (!dialog.open) {
+
+                    stopRematchTimer();
+
+                    return;
+                }
+
+                updateRematchCountdown();
+            },
+            100
+        );
+    }
+
+
+    // ====================================
     // ボタンの操作状態
     // ====================================
 
@@ -342,7 +574,9 @@ export function createResultDialog({
 
         rematchButton.disabled =
             value ||
-            rematchButton.dataset.voted === "true";
+            rematchButton.hidden ||
+            rematchButton.dataset.voted === "true" ||
+            !canRematch(currentState);
     }
 
 
@@ -352,28 +586,19 @@ export function createResultDialog({
 
     function updateActions(state, uid, mode) {
 
+        currentState = state;
+
+        currentUid = uid;
+
+        currentMode = mode;
+
         const departed =
             Boolean(state.departedUid);
 
-        const isMineSide =
-            state.mineUid === uid;
-
-        const myVote =
-            isMineSide
-                ? state.mineVote
-                : state.moveVote;
-
-        const enemyVote =
-            isMineSide
-                ? state.moveVote
-                : state.mineVote;
-
-
-        // 相手が退出済みなら再戦不可
-
-        rematchButton.hidden =
-            departed ||
-            typeof onRematch !== "function";
+        const {
+            myVote,
+            enemyVote
+        } = getVotes(state, uid);
 
 
         // オンライン対戦のみ次の対戦を表示
@@ -384,26 +609,23 @@ export function createResultDialog({
             departed ||
             typeof onNextMatch !== "function";
 
-
-        rematchButton.dataset.voted =
-            String(Boolean(myVote));
-
-        rematchButton.textContent =
-            myVote
-                ? "再戦待機中..."
-                : "再戦";
-
-        rematchButton.disabled =
-            processing || Boolean(myVote);
-
         nextMatchButton.disabled =
             processing;
 
         finishButton.disabled =
             processing;
 
+        rematchButton.dataset.voted =
+            String(Boolean(myVote));
+
+
+        // 相手が退出した場合
 
         if (departed) {
+
+            hideRematchButton();
+
+            stopRematchTimer();
 
             setMessage(
                 state.forfeitedUid
@@ -411,7 +633,35 @@ export function createResultDialog({
                     : "相手が退出しました。"
             );
 
-        } else if (myVote) {
+            return;
+        }
+
+
+        // 再戦受付時間終了
+
+        if (
+            remainingRematchTime(state) <= 0
+        ) {
+
+            hideRematchButton();
+
+            stopRematchTimer();
+
+            rematchExpired = true;
+
+            setMessage(
+                Number(state.rematchDeadline) > 0
+                    ? "再戦の受付時間が終了しました。"
+                    : ""
+            );
+
+            return;
+        }
+
+
+        // 再戦投票状態の表示
+
+        if (myVote) {
 
             setMessage(
                 "相手の再戦選択を待っています..."
@@ -426,6 +676,17 @@ export function createResultDialog({
         } else {
 
             setMessage("");
+        }
+
+        updateRematchCountdown();
+
+        if (
+            dialog.open &&
+            rematchTimer === null &&
+            !rematchButton.hidden
+        ) {
+
+            startRematchTimer();
         }
     }
 
@@ -492,6 +753,9 @@ export function createResultDialog({
                 state
             });
 
+            reason.textContent =
+                getReason(state, uid);
+
             updateActions(
                 state,
                 uid,
@@ -513,6 +777,27 @@ export function createResultDialog({
 
             close();
         }
+
+
+        // 新しい結果画面の初期化
+
+        stopRematchTimer();
+
+        rematchExpired = false;
+
+        currentState = state;
+
+        currentUid = uid;
+
+        currentMode = mode;
+
+        rematchButton.style.removeProperty(
+            "border-color"
+        );
+
+        rematchButton.style.removeProperty(
+            "color"
+        );
 
         const outcome =
             getOutcome(state, uid);
@@ -557,7 +842,6 @@ export function createResultDialog({
         reason.textContent =
             getReason(state, uid);
 
-
         renderPlayer({
             prefix: "resultMy",
             playerUid: uid,
@@ -578,7 +862,6 @@ export function createResultDialog({
             mode
         );
 
-
         try {
 
             dialog.showModal();
@@ -589,9 +872,23 @@ export function createResultDialog({
 
             finishButton.focus();
 
+
+            // 勝敗画面表示後に
+            // 再戦カウントダウンを開始
+
+            startRematchTimer();
+
             return true;
 
         } catch (error) {
+
+            stopRematchTimer();
+
+            currentState = null;
+
+            currentUid = "";
+
+            currentMode = "friends";
 
             console.error(
                 "Result dialog error:",
@@ -611,7 +908,17 @@ export function createResultDialog({
 
         generation++;
 
+        stopRematchTimer();
+
         currentResultKey = "";
+
+        currentState = null;
+
+        currentUid = "";
+
+        currentMode = "friends";
+
+        rematchExpired = false;
 
         if (dialog.open) {
 
@@ -620,6 +927,19 @@ export function createResultDialog({
 
         rematchButton.dataset.voted =
             "false";
+
+        rematchButton.textContent =
+            "再戦";
+
+        rematchButton.style.removeProperty(
+            "border-color"
+        );
+
+        rematchButton.style.removeProperty(
+            "color"
+        );
+
+        hideRematchButton();
 
         setProcessing(false);
 
@@ -655,6 +975,7 @@ export function createResultDialog({
             const success =
                 await action();
 
+
             // 処理中にルームが変わった場合
 
             if (
@@ -666,9 +987,34 @@ export function createResultDialog({
 
             if (success === false) {
 
-                setMessage(
-                    "処理できませんでした。もう一度お試しください。"
-                );
+                if (
+                    action === onRematch &&
+                    !canRematch(currentState)
+                ) {
+
+                    updateRematchCountdown();
+
+                    if (
+                        currentState?.departedUid
+                    ) {
+
+                        setMessage(
+                            "相手が退出しました。"
+                        );
+
+                    } else {
+
+                        setMessage(
+                            "再戦の受付時間が終了しました。"
+                        );
+                    }
+
+                } else {
+
+                    setMessage(
+                        "処理できませんでした。もう一度お試しください。"
+                    );
+                }
 
                 return;
             }
@@ -697,6 +1043,8 @@ export function createResultDialog({
             ) {
 
                 setProcessing(false);
+
+                updateRematchCountdown();
             }
         }
     }
@@ -727,9 +1075,21 @@ export function createResultDialog({
         () => {
 
             if (
-                rematchButton.dataset.voted ===
-                "true"
+                processing ||
+                rematchButton.hidden ||
+                rematchButton.disabled ||
+                rematchButton.dataset.voted === "true"
             ) {
+
+                return;
+            }
+
+
+            // クリック時にも期限を確認
+
+            if (!canRematch(currentState)) {
+
+                updateRematchCountdown();
 
                 return;
             }
@@ -772,6 +1132,33 @@ export function createResultDialog({
 
 
     // ====================================
+    // タブ復帰時の時間同期
+    // ====================================
+
+    document.addEventListener(
+        "visibilitychange",
+        () => {
+
+            if (
+                !document.hidden &&
+                dialog.open
+            ) {
+
+                updateRematchCountdown();
+
+                if (
+                    rematchTimer === null &&
+                    !rematchButton.hidden
+                ) {
+
+                    startRematchTimer();
+                }
+            }
+        }
+    );
+
+
+    // ====================================
     // ゲーム状態との同期
     // ====================================
 
@@ -787,6 +1174,12 @@ export function createResultDialog({
             if (dialog.open) {
 
                 close();
+
+            } else {
+
+                stopRematchTimer();
+
+                currentState = null;
             }
 
             return;
