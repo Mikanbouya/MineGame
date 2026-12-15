@@ -17,13 +17,32 @@ export function createRoomManager({
     initialState,
     isExitLocked,
     onState,
-    onError
+    onError,
+    getLanguage = () =>
+        window.MineLanguage?.get?.()
+        ?? (
+            document.documentElement.lang === "ja"
+                ? "ja"
+                : "en"
+        )
 }) {
 
     let roomId = null;
     let gameRef = null;
     let unsubscribe = null;
     let mode = "friends";
+
+
+    // ========================================
+    // 共通言語管理
+    // ========================================
+
+    function tr(ja, en) {
+
+        return getLanguage() === "ja"
+            ? ja
+            : en;
+    }
 
 
     // ========================================
@@ -36,7 +55,12 @@ export function createRoomManager({
 
         if (!uid) {
 
-            throw new Error("Firebase未接続");
+            throw new Error(
+                tr(
+                    "Firebase未接続",
+                    "Not connected to Firebase."
+                )
+            );
         }
 
         roomId = id;
@@ -67,7 +91,12 @@ export function createRoomManager({
             assignment.moveUid !== uid
         ) {
 
-            throw new Error("Invalid match");
+            throw new Error(
+                tr(
+                    "無効な対戦情報です",
+                    "Invalid match."
+                )
+            );
         }
 
         await connectRoom(
@@ -106,7 +135,12 @@ export function createRoomManager({
 
         if (!result.committed) {
 
-            throw new Error("ルーム作成失敗");
+            throw new Error(
+                tr(
+                    "ルーム作成失敗",
+                    "Failed to create room."
+                )
+            );
         }
 
         return roomId;
@@ -146,7 +180,10 @@ export function createRoomManager({
         if (!result.committed) {
 
             throw new Error(
-                "ルーム番号が重複しました。再作成してください。"
+                tr(
+                    "ルーム番号が重複しました。再作成してください。",
+                    "This room code is already in use. Please create a new room."
+                )
             );
         }
 
@@ -167,7 +204,10 @@ export function createRoomManager({
         if (!/^\d{6}$/.test(id)) {
 
             throw new Error(
-                "6桁の番号を入力してください"
+                tr(
+                    "6桁の番号を入力してください",
+                    "Enter a 6-digit room code."
+                )
             );
         }
 
@@ -193,7 +233,10 @@ export function createRoomManager({
             if (!snapshot.exists()) {
 
                 throw new Error(
-                    "ルームが存在しません"
+                    tr(
+                        "ルームが存在しません",
+                        "Room not found."
+                    )
                 );
             }
 
@@ -207,7 +250,10 @@ export function createRoomManager({
             ) {
 
                 throw new Error(
-                    "古いルームです。新しいルームを作成してください。"
+                    tr(
+                        "古いルームです。新しいルームを作成してください。",
+                        "This room is outdated. Please create a new room."
+                    )
                 );
             }
 
@@ -238,7 +284,7 @@ export function createRoomManager({
                     s.moveUid = uid;
 
                     // 相手が参加した瞬間に
-                    // 地雷設置の30秒を開始
+                    // 地雷設置の制限時間を開始
 
                     return startTimedPhase(
                         s,
@@ -261,14 +307,20 @@ export function createRoomManager({
                 if (!s) {
 
                     throw new Error(
-                        "ルームが存在しません"
+                        tr(
+                            "ルームが存在しません",
+                            "Room not found."
+                        )
                     );
                 }
 
                 if (s.departedUid) {
 
                     throw new Error(
-                        "作成者が退出済みです"
+                        tr(
+                            "作成者が退出済みです",
+                            "The room host has already left."
+                        )
                     );
                 }
 
@@ -278,19 +330,28 @@ export function createRoomManager({
                 ) {
 
                     throw new Error(
-                        "古いルームです。新しいルームを作成してください。"
+                        tr(
+                            "古いルームです。新しいルームを作成してください。",
+                            "This room is outdated. Please create a new room."
+                        )
                     );
                 }
 
                 if (s.moveUid) {
 
                     throw new Error(
-                        "ルームが満員です"
+                        tr(
+                            "ルームが満員です",
+                            "The room is full."
+                        )
                     );
                 }
 
                 throw new Error(
-                    "ルームの同期に失敗しました"
+                    tr(
+                        "ルームの同期に失敗しました",
+                        "Failed to synchronize the room."
+                    )
                 );
             }
 
