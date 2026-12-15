@@ -16,9 +16,19 @@ onValue(
   }
 );
 
+
+// ========================================
+// サーバー時刻
+// ========================================
+
 export function serverNow() {
   return Date.now() + serverOffset;
 }
+
+
+// ========================================
+// タイマー対象フェーズ
+// ========================================
 
 export function isTimedPhase(state) {
   return Boolean(
@@ -31,11 +41,14 @@ export function isTimedPhase(state) {
   );
 }
 
+
 export function createDeadline() {
   return serverNow() + TURN_TIME;
 }
 
+
 export function remainingTime(state) {
+
   if (!isTimedPhase(state) || !state.deadline) {
     return 0;
   }
@@ -46,7 +59,9 @@ export function remainingTime(state) {
   );
 }
 
+
 export function isTimeExpired(state) {
+
   return Boolean(
     isTimedPhase(state) &&
     state.deadline &&
@@ -54,8 +69,14 @@ export function isTimeExpired(state) {
   );
 }
 
+
+// ========================================
+// タイマー生成
+// ========================================
+
 export function createTimer({
   getState,
+  getUid,
   onTimeout,
   onError
 }) {
@@ -66,6 +87,12 @@ export function createTimer({
 
   let lastSeconds = null;
   let lastTurnKey = "";
+  let lastOwner = "";
+
+
+  // ====================================
+  // タイマーHTML
+  // ====================================
 
   const element = document.createElement("div");
 
@@ -73,6 +100,17 @@ export function createTimer({
   element.hidden = true;
 
   element.innerHTML = `
+
+    <div class="timer-turn-heading">
+
+      <div class="timer-turn-indicator"></div>
+
+      <div id="timerTurnLabel">
+        YOUR TURN
+      </div>
+
+    </div>
+
     <div class="timer-face">
 
       <svg
@@ -80,6 +118,7 @@ export function createTimer({
         viewBox="0 0 100 100"
         aria-hidden="true"
       >
+
         <circle
           class="timer-track"
           cx="50"
@@ -96,13 +135,16 @@ export function createTimer({
           stroke-dasharray="100 100"
           stroke-dashoffset="0"
         />
+
       </svg>
 
       <div class="timer-content">
 
         <div id="timerValue">
-          <span class="timer-digit">3</span>
-          <span class="timer-digit">0</span>
+
+          <span class="timer-digit">4</span>
+          <span class="timer-digit">5</span>
+
         </div>
 
         <div class="timer-label">
@@ -112,7 +154,25 @@ export function createTimer({
       </div>
 
     </div>
+
+    <div
+      id="timerTurnDescription"
+      class="timer-turn-description"
+    >
+      あなたのターン
+    </div>
+
+    <div
+      id="timerPhaseLabel"
+      class="timer-phase-label"
+    ></div>
+
   `;
+
+
+  // ====================================
+  // 要素取得
+  // ====================================
 
   const progress = element.querySelector(
     ".timer-progress"
@@ -121,6 +181,23 @@ export function createTimer({
   const digits = [
     ...element.querySelectorAll(".timer-digit")
   ];
+
+  const turnLabel = element.querySelector(
+    "#timerTurnLabel"
+  );
+
+  const turnDescription = element.querySelector(
+    "#timerTurnDescription"
+  );
+
+  const phaseLabel = element.querySelector(
+    "#timerPhaseLabel"
+  );
+
+
+  // ====================================
+  // タイマー配置
+  // ====================================
 
   function mount() {
 
@@ -140,17 +217,252 @@ export function createTimer({
       element.parentElement !== profiles ||
       element.previousElementSibling !== cards[0]
     ) {
+
       cards[0].after(element);
     }
   }
 
+
+  // ====================================
+  // 操作中プレイヤーの判定
+  // ====================================
+
+  function getTurnOwner(state) {
+
+    if (!isTimedPhase(state)) {
+      return "";
+    }
+
+    const myUid = getUid?.();
+
+    if (!myUid) {
+      return "";
+    }
+
+    const activeUid =
+      state.phase === "mine"
+        ? state.mineUid
+        : state.moveUid;
+
+    if (!activeUid) {
+      return "";
+    }
+
+    return activeUid === myUid
+      ? "self"
+      : "opponent";
+  }
+
+
+  // ====================================
+  // プロフィール強調の解除
+  // ====================================
+
+  function clearProfileHighlights() {
+
+    const profiles =
+      document.getElementById("matchProfiles");
+
+    if (!profiles) return;
+
+    const cards =
+      profiles.querySelectorAll(".profile-card");
+
+    cards.forEach(card => {
+
+      card.classList.remove(
+        "profile-turn-active",
+        "profile-turn-inactive",
+        "profile-turn-self",
+        "profile-turn-opponent"
+      );
+    });
+
+    profiles.classList.remove(
+      "turn-owner-self",
+      "turn-owner-opponent"
+    );
+  }
+
+
+  // ====================================
+  // 操作中プロフィールを強調
+  // ====================================
+
+  function updateProfileHighlights(owner) {
+
+    const profiles =
+      document.getElementById("matchProfiles");
+
+    if (!profiles) return;
+
+    const cards =
+      profiles.querySelectorAll(".profile-card");
+
+    if (cards.length < 2) return;
+
+    const selfActive = owner === "self";
+
+    const opponentActive = owner === "opponent";
+
+    profiles.classList.toggle(
+      "turn-owner-self",
+      selfActive
+    );
+
+    profiles.classList.toggle(
+      "turn-owner-opponent",
+      opponentActive
+    );
+
+
+    // 左側：自分
+
+    cards[0].classList.toggle(
+      "profile-turn-active",
+      selfActive
+    );
+
+    cards[0].classList.toggle(
+      "profile-turn-inactive",
+      opponentActive
+    );
+
+    cards[0].classList.toggle(
+      "profile-turn-self",
+      selfActive
+    );
+
+    cards[0].classList.remove(
+      "profile-turn-opponent"
+    );
+
+
+    // 右側：相手
+
+    cards[1].classList.toggle(
+      "profile-turn-active",
+      opponentActive
+    );
+
+    cards[1].classList.toggle(
+      "profile-turn-inactive",
+      selfActive
+    );
+
+    cards[1].classList.toggle(
+      "profile-turn-opponent",
+      opponentActive
+    );
+
+    cards[1].classList.remove(
+      "profile-turn-self"
+    );
+  }
+
+
+  // ====================================
+  // ターン表示
+  // ====================================
+
+  function updateTurnDisplay(state, owner) {
+
+    const selfActive = owner === "self";
+
+    const opponentActive = owner === "opponent";
+
+    element.classList.toggle(
+      "timer-self",
+      selfActive
+    );
+
+    element.classList.toggle(
+      "timer-opponent",
+      opponentActive
+    );
+
+    element.dataset.owner = owner;
+
+    if (selfActive) {
+
+      turnLabel.textContent =
+        "YOUR TURN";
+
+      turnDescription.textContent =
+        "あなたのターン";
+
+    } else if (opponentActive) {
+
+      turnLabel.textContent =
+        "OPPONENT TURN";
+
+      turnDescription.textContent =
+        "相手のターン";
+
+    } else {
+
+      turnLabel.textContent =
+        "TURN TIMER";
+
+      turnDescription.textContent =
+        "制限時間";
+    }
+
+
+    // 地雷設置・移動フェーズ
+
+    if (state.phase === "mine") {
+
+      phaseLabel.textContent =
+        "地雷設置";
+
+    } else if (state.phase === "move") {
+
+      phaseLabel.textContent =
+        "移動";
+
+    } else {
+
+      phaseLabel.textContent = "";
+    }
+
+
+    // ターン切り替え演出
+
+    if (owner !== lastOwner) {
+
+      element.classList.remove(
+        "timer-turn-changed"
+      );
+
+      // アニメーションを再起動
+
+      void element.offsetWidth;
+
+      element.classList.add(
+        "timer-turn-changed"
+      );
+
+      lastOwner = owner;
+    }
+
+    updateProfileHighlights(owner);
+  }
+
+
+  // ====================================
+  // 数字の切り替えアニメーション
+  // ====================================
+
   function updateDigits(seconds, animate) {
 
-    const next = String(seconds).padStart(2, "0");
+    const next =
+      String(seconds).padStart(2, "0");
 
-    const previous = lastSeconds === null
-      ? next
-      : String(lastSeconds).padStart(2, "0");
+    const previous =
+      lastSeconds === null
+        ? next
+        : String(lastSeconds).padStart(2, "0");
 
     digits.forEach((digit, index) => {
 
@@ -158,7 +470,9 @@ export function createTimer({
         !animate ||
         lastSeconds === null
       ) {
+
         digit.textContent = next[index];
+
         return;
       }
 
@@ -169,14 +483,20 @@ export function createTimer({
       const oldNumber =
         document.createElement("span");
 
-      oldNumber.className = "timer-digit-out";
-      oldNumber.textContent = previous[index];
+      oldNumber.className =
+        "timer-digit-out";
+
+      oldNumber.textContent =
+        previous[index];
 
       const newNumber =
         document.createElement("span");
 
-      newNumber.className = "timer-digit-in";
-      newNumber.textContent = next[index];
+      newNumber.className =
+        "timer-digit-in";
+
+      newNumber.textContent =
+        next[index];
 
       digit.replaceChildren(
         oldNumber,
@@ -186,7 +506,9 @@ export function createTimer({
       newNumber.addEventListener(
         "animationend",
         () => {
+
           if (newNumber.parentElement === digit) {
+
             digit.textContent = next[index];
           }
         },
@@ -196,6 +518,11 @@ export function createTimer({
 
     lastSeconds = seconds;
   }
+
+
+  // ====================================
+  // タイマー描画
+  // ====================================
 
   function render() {
 
@@ -218,19 +545,47 @@ export function createTimer({
       active
     );
 
+
+    // タイマー非表示時
+
     if (!active) {
 
       element.classList.remove(
         "timer-warning",
         "timer-danger",
-        "timer-shake"
+        "timer-shake",
+        "timer-self",
+        "timer-opponent",
+        "timer-turn-changed"
       );
+
+      element.dataset.owner = "";
+
+      clearProfileHighlights();
 
       lastSeconds = null;
       lastTurnKey = "";
+      lastOwner = "";
 
       return;
     }
+
+
+    // 現在の操作プレイヤー
+
+    const owner =
+      getTurnOwner(state);
+
+    const ownerChanged =
+      owner !== lastOwner;
+
+    updateTurnDisplay(
+      state,
+      owner
+    );
+
+
+    // ターン識別
 
     const turnKey = [
       state.match,
@@ -240,7 +595,11 @@ export function createTimer({
       state.deadline
     ].join(":");
 
-    const newTurn = turnKey !== lastTurnKey;
+    const newTurn =
+      turnKey !== lastTurnKey;
+
+
+    // 残り時間
 
     const remaining = Math.min(
       TURN_TIME,
@@ -254,6 +613,9 @@ export function createTimer({
     const percentage =
       remaining / TURN_TIME * 100;
 
+
+    // 新しいターン
+
     if (newTurn) {
 
       progress.style.transition = "none";
@@ -263,14 +625,21 @@ export function createTimer({
 
     } else {
 
-      progress.style.removeProperty("transition");
-
+      progress.style.removeProperty(
+        "transition"
+      );
     }
+
+
+    // 円形ゲージ
 
     progress.setAttribute(
       "stroke-dashoffset",
       String(100 - percentage)
     );
+
+
+    // 数字表示
 
     if (
       seconds !== lastSeconds ||
@@ -281,28 +650,62 @@ export function createTimer({
         seconds,
         !newTurn
       );
+    }
+
+
+    // 読み上げ用ラベル
+
+    if (
+      newTurn ||
+      ownerChanged ||
+      element.dataset.seconds !== String(seconds)
+    ) {
+
+      const ownerText =
+        owner === "self"
+          ? "あなたのターン"
+          : owner === "opponent"
+            ? "相手のターン"
+            : "制限時間";
 
       element.setAttribute(
         "aria-label",
-        `残り${seconds}秒`
+        `${ownerText}、残り${seconds}秒`
       );
+
+      element.dataset.seconds =
+        String(seconds);
     }
+
+
+    // 残り10秒：警告
 
     element.classList.toggle(
       "timer-warning",
       seconds <= 10 && seconds > 5
     );
 
+
+    // 残り5秒：危険
+
     element.classList.toggle(
       "timer-danger",
       seconds <= 5
     );
+
+
+    // 振動演出
 
     element.classList.toggle(
       "timer-shake",
       seconds <= 5 && seconds > 0
     );
   }
+
+
+  // ====================================
+  // 時間切れ監視
+  // ====================================
 
   async function tick() {
 
@@ -314,18 +717,25 @@ export function createTimer({
       processing ||
       !isTimeExpired(state)
     ) {
+
       return;
     }
 
     const expected = {
+
       match: state.match,
+
       round: state.round,
+
       turn: state.turn,
+
       phase: state.phase,
+
       deadline: state.deadline
     };
 
-    const currentGeneration = generation;
+    const currentGeneration =
+      generation;
 
     processing = true;
 
@@ -339,29 +749,48 @@ export function createTimer({
 
     } finally {
 
-      if (generation === currentGeneration) {
+      if (
+        generation === currentGeneration
+      ) {
+
         processing = false;
       }
     }
   }
 
+
+  // ====================================
+  // タイマー開始
+  // ====================================
+
   function start() {
 
     if (interval !== null) {
+
       render();
+
       return;
     }
 
-    interval = setInterval(tick, 100);
+    interval = setInterval(
+      tick,
+      100
+    );
 
     tick();
   }
+
+
+  // ====================================
+  // タイマー停止
+  // ====================================
 
   function stop() {
 
     generation++;
 
     if (interval !== null) {
+
       clearInterval(interval);
     }
 
@@ -370,19 +799,34 @@ export function createTimer({
 
     lastSeconds = null;
     lastTurnKey = "";
+    lastOwner = "";
 
     element.hidden = true;
+
+    element.dataset.owner = "";
+
+    delete element.dataset.seconds;
 
     element.classList.remove(
       "timer-warning",
       "timer-danger",
-      "timer-shake"
+      "timer-shake",
+      "timer-self",
+      "timer-opponent",
+      "timer-turn-changed"
     );
+
+    clearProfileHighlights();
 
     document
       .getElementById("matchProfiles")
       ?.classList.remove("has-turn-timer");
   }
+
+
+  // ====================================
+  // 外部公開
+  // ====================================
 
   return {
     start,
