@@ -1,3 +1,4 @@
+
 import {
     db,
     ref,
@@ -7,6 +8,27 @@ import {
     limitToLast,
     serverTimestamp
 } from "./firebase.js?v=1";
+
+
+// ========================================
+// 定型文一覧
+// ========================================
+
+const QUICK_MESSAGES = [
+    "よろしく！",
+    "ナイス！",
+    "ありがとう！",
+    "ごめん！",
+    "強いね！",
+    "GG！"
+];
+
+const CHAT_COOLDOWN = 1000;
+
+
+// ========================================
+// チャット生成
+// ========================================
 
 export function createChat({
     getUid,
@@ -25,60 +47,292 @@ export function createChat({
     let busy = false;
     let lastChatTime = 0;
 
+    let generation = 0;
+    let cooldownTimer = null;
+
+
+    // ====================================
+    // 定型文パネル生成
+    // ====================================
+
+    const quickPanel =
+        document.createElement("div");
+
+    quickPanel.id = "quickChatPanel";
+
+    quickPanel.className = "quick-chat-panel";
+
+    quickPanel.hidden = true;
+
+
+    const quickHeading =
+        document.createElement("div");
+
+    quickHeading.className =
+        "quick-chat-heading";
+
+    quickHeading.textContent =
+        "QUICK CHAT";
+
+    quickPanel.appendChild(
+        quickHeading
+    );
+
+
+    const quickGrid =
+        document.createElement("div");
+
+    quickGrid.className =
+        "quick-chat-grid";
+
+    quickPanel.appendChild(
+        quickGrid
+    );
+
+
+    const quickButtons = [];
+
+
+    for (const phrase of QUICK_MESSAGES) {
+
+        const button =
+            document.createElement("button");
+
+        button.type = "button";
+
+        button.className =
+            "quick-chat-button";
+
+        button.textContent = phrase;
+
+        button.disabled = true;
+
+        button.addEventListener(
+            "click",
+            () => {
+
+                send(phrase);
+            }
+        );
+
+        quickGrid.appendChild(button);
+
+        quickButtons.push(button);
+    }
+
+
+    // 入力欄の上に定型文を配置
+
+    $("chatForm").before(quickPanel);
+
+
+    // ====================================
     // URL禁止
+    // ====================================
 
     function containsURL(text) {
 
-        if (typeof text !== "string") return true;
+        if (typeof text !== "string") {
+            return true;
+        }
 
         const normalized = text
             .normalize("NFKC")
             .toLowerCase()
-            .replace(/[\u200B-\u200D\uFEFF]/g, "");
+            .replace(
+                /[\u200B-\u200D\uFEFF]/g,
+                ""
+            );
 
         return /(?:https?|ftp)\s*:|www\s*\.|(?:[\p{L}\p{N}-]+\.)+(?:com|net|org|jp|io|gg|xyz|info|me|co|app|dev|tv|ly|link|site|online|click|ru|cn|uk|ai)\b/iu.test(normalized);
     }
 
+
+    // ====================================
     // エラー表示
+    // ====================================
 
     function showError(message) {
 
-        $("chatStatus").textContent = message;
-        $("chatStatus").classList.add("error");
+        $("chatStatus").textContent =
+            message;
+
+        $("chatStatus").classList.add(
+            "error"
+        );
     }
 
+
+    function clearError() {
+
+        $("chatStatus").textContent = "";
+
+        $("chatStatus").classList.remove(
+            "error"
+        );
+    }
+
+
+    // ====================================
+    // 送信可能判定
+    // ====================================
+
+    function canSend() {
+
+        const state = getState();
+        const uid = getUid();
+
+        if (
+            !state ||
+            !chatRef ||
+            !uid ||
+            busy ||
+            state.departedUid
+        ) {
+            return false;
+        }
+
+        if (
+            state.mineUid !== uid &&
+            state.moveUid !== uid
+        ) {
+            return false;
+        }
+
+        if (
+            Date.now() - lastChatTime <
+            CHAT_COOLDOWN
+        ) {
+            return false;
+        }
+
+        return true;
+    }
+
+
+    // ====================================
+    // 送信ボタン状態更新
+    // ====================================
+
+    function updateSendButtons() {
+
+        const disabled = !canSend();
+
+        $("chatSend").disabled =
+            disabled;
+
+        quickButtons.forEach(button => {
+
+            button.disabled = disabled;
+        });
+
+        quickPanel.classList.toggle(
+            "quick-chat-busy",
+            busy
+        );
+
+        const coolingDown = Boolean(
+            lastChatTime &&
+            Date.now() - lastChatTime <
+                CHAT_COOLDOWN
+        );
+
+        quickPanel.classList.toggle(
+            "quick-chat-cooldown",
+            coolingDown
+        );
+    }
+
+
+    // ====================================
+    // 連投制限
+    // ====================================
+
+    function scheduleCooldown() {
+
+        clearTimeout(cooldownTimer);
+
+        cooldownTimer = null;
+
+        const remaining = Math.max(
+            0,
+            CHAT_COOLDOWN -
+            (Date.now() - lastChatTime)
+        );
+
+        updateSendButtons();
+
+        if (remaining > 0) {
+
+            cooldownTimer = setTimeout(
+                () => {
+
+                    cooldownTimer = null;
+
+                    scheduleCooldown();
+                },
+                remaining + 20
+            );
+        }
+    }
+
+
+    // ====================================
     // チャット描画
+    // ====================================
 
     function render() {
 
-        const container = $("chatMessages");
+        const container =
+            $("chatMessages");
+
         const uid = getUid();
 
         container.innerHTML = "";
 
+
+        // ミュート通知
+
         if (muted) {
 
-            const notice = document.createElement("div");
+            const notice =
+                document.createElement("div");
 
-            notice.className = "muted-notice";
+            notice.className =
+                "muted-notice";
 
             notice.textContent =
                 "相手のチャットを非表示にしています";
 
-            container.appendChild(notice);
+            container.appendChild(
+                notice
+            );
         }
+
+
+        // メッセージ一覧
 
         for (const data of history) {
 
-            if (muted && data.uid !== uid) continue;
+            if (!data) continue;
 
-            if (containsURL(data.text)) continue;
+            if (
+                muted &&
+                data.uid !== uid
+            ) continue;
 
-            const profile = getPlayerProfile(data.uid);
+            if (
+                containsURL(data.text)
+            ) continue;
 
-            const message = document.createElement("div");
+            const profile =
+                getPlayerProfile(data.uid);
 
-            message.className = "chat-message";
+            const message =
+                document.createElement("div");
+
+            message.className =
+                "chat-message";
 
             message.classList.add(
                 data.role === "地雷側"
@@ -87,14 +341,34 @@ export function createChat({
             );
 
             if (data.uid === uid) {
-                message.classList.add("my-message");
+
+                message.classList.add(
+                    "my-message"
+                );
             }
+
+
+            // 定型文メッセージ
+
+            if (
+                QUICK_MESSAGES.includes(
+                    data.text
+                )
+            ) {
+
+                message.classList.add(
+                    "quick-chat-message"
+                );
+            }
+
 
             // キャラクターアイコン
 
-            const avatar = document.createElement("div");
+            const avatar =
+                document.createElement("div");
 
-            avatar.className = "chat-avatar";
+            avatar.className =
+                "chat-avatar";
 
             if (window.MineSkins) {
 
@@ -104,51 +378,106 @@ export function createChat({
                     );
             }
 
+
             // メッセージ本体
 
-            const content = document.createElement("div");
+            const content =
+                document.createElement("div");
 
-            content.className = "chat-content";
+            content.className =
+                "chat-content";
 
-            const name = document.createElement("div");
 
-            name.className = "chat-name";
+            const name =
+                document.createElement("div");
+
+            name.className =
+                "chat-name";
 
             name.textContent =
                 profile.name +
-                (data.uid === uid ? "（自分）" : "");
+                (
+                    data.uid === uid
+                        ? "（自分）"
+                        : ""
+                );
 
-            const text = document.createElement("div");
 
-            text.className = "chat-text";
-            text.textContent = data.text;
+            const text =
+                document.createElement("div");
+
+            text.className =
+                "chat-text";
+
+            text.textContent =
+                data.text;
+
 
             content.appendChild(name);
+
             content.appendChild(text);
 
             message.appendChild(avatar);
+
             message.appendChild(content);
 
             container.appendChild(message);
         }
 
-        container.scrollTop = container.scrollHeight;
+
+        // 最新メッセージまでスクロール
+
+        container.scrollTop =
+            container.scrollHeight;
+
+        updateSendButtons();
     }
 
+
+    // ====================================
     // チャット開始
+    // ====================================
 
     function start() {
 
-        if (unsubscribe) unsubscribe();
+        generation++;
+
+        if (unsubscribe) {
+
+            unsubscribe();
+        }
+
+        unsubscribe = null;
+
+        chatRef = null;
+
+        busy = false;
+
+        clearTimeout(cooldownTimer);
+
+        cooldownTimer = null;
+
+        lastChatTime = 0;
 
         const roomId = getRoomId();
 
-        if (!roomId) return;
+        if (!roomId) {
+
+            quickPanel.hidden = true;
+
+            updateSendButtons();
+
+            return;
+        }
+
 
         chatRef = ref(
             db,
             `rooms/${roomId}/chat`
         );
+
+        const currentGeneration =
+            generation;
 
         history = [];
 
@@ -157,16 +486,33 @@ export function createChat({
         $("chatStatus").textContent =
             "相手と自由に会話できます";
 
-        $("chatStatus").classList.remove("error");
+        $("chatStatus").classList.remove(
+            "error"
+        );
+
+
+        // 定型文パネルを表示
+
+        quickPanel.hidden = false;
+
+        updateSendButtons();
+
 
         const chatQuery = query(
             chatRef,
             limitToLast(50)
         );
 
+
         unsubscribe = onValue(
             chatQuery,
+
             snapshot => {
+
+                if (
+                    generation !==
+                    currentGeneration
+                ) return;
 
                 history = [];
 
@@ -174,12 +520,21 @@ export function createChat({
 
                     const data = child.val();
 
-                    if (data) history.push(data);
+                    if (data) {
+
+                        history.push(data);
+                    }
                 });
 
                 render();
             },
+
             error => {
+
+                if (
+                    generation !==
+                    currentGeneration
+                ) return;
 
                 showError(
                     "チャット接続エラー：" +
@@ -189,7 +544,10 @@ export function createChat({
         );
     }
 
+
+    // ====================================
     // ミュート
+    // ====================================
 
     function toggleMute() {
 
@@ -208,11 +566,15 @@ export function createChat({
         render();
     }
 
-    // チャット送信
 
-    async function send() {
+    // ====================================
+    // チャット送信
+    // ====================================
+
+    async function send(quickText = null) {
 
         const state = getState();
+
         const uid = getUid();
 
         if (
@@ -222,15 +584,44 @@ export function createChat({
             state.departedUid
         ) return;
 
-        const isMineSide = state.mineUid === uid;
-        const isMoveSide = state.moveUid === uid;
 
-        if (!isMineSide && !isMoveSide) return;
+        const isMineSide =
+            state.mineUid === uid;
+
+        const isMoveSide =
+            state.moveUid === uid;
+
+        if (
+            !isMineSide &&
+            !isMoveSide
+        ) return;
+
 
         const input = $("chatInput");
-        const text = input.value.trim();
+
+        const isQuickMessage =
+            typeof quickText === "string";
+
+
+        // 定型文以外の直接指定は禁止
+
+        if (
+            isQuickMessage &&
+            !QUICK_MESSAGES.includes(
+                quickText
+            )
+        ) return;
+
+
+        const text =
+            isQuickMessage
+                ? quickText
+                : input.value.trim();
 
         if (!text) return;
+
+
+        // 文字数制限
 
         if (text.length > 100) {
 
@@ -241,6 +632,9 @@ export function createChat({
             return;
         }
 
+
+        // URL禁止
+
         if (containsURL(text)) {
 
             showError(
@@ -250,7 +644,14 @@ export function createChat({
             return;
         }
 
-        if (Date.now() - lastChatTime < 1000) {
+
+        // 通常チャットと定型文で
+        // 共通の連投制限を使用
+
+        if (
+            Date.now() - lastChatTime <
+            CHAT_COOLDOWN
+        ) {
 
             showError(
                 "少し待ってから送信してください"
@@ -259,90 +660,183 @@ export function createChat({
             return;
         }
 
+
+        const currentChatRef =
+            chatRef;
+
+        const currentGeneration =
+            generation;
+
+
         busy = true;
 
-        $("chatSend").disabled = true;
+        updateSendButtons();
+
 
         try {
 
-            await push(chatRef, {
+            await push(
+                currentChatRef,
+                {
 
-                uid,
+                    uid,
 
-                role: isMineSide
-                    ? "地雷側"
-                    : "移動側",
+                    role: isMineSide
+                        ? "地雷側"
+                        : "移動側",
 
-                text,
+                    text,
 
-                time: serverTimestamp()
-            });
+                    time: serverTimestamp()
+                }
+            );
+
+
+            // 送信中に退出・再接続した場合は
+            // 新しいルームに影響させない
+
+            if (
+                generation !==
+                currentGeneration
+            ) return;
+
 
             lastChatTime = Date.now();
 
-            if (input.value.trim() === text) {
+
+            // 通常チャットのみ入力欄を消去
+            // 定型文では入力途中の文章を維持
+
+            if (
+                !isQuickMessage &&
+                input.value.trim() === text
+            ) {
+
                 input.value = "";
             }
 
-            $("chatStatus").textContent = "";
 
-            $("chatStatus").classList.remove("error");
+            clearError();
 
-            input.focus();
+
+            // 定型文送信では入力欄に
+            // フォーカスを移動しない
+
+            if (!isQuickMessage) {
+
+                input.focus();
+            }
 
         } catch (error) {
 
+            if (
+                generation !==
+                currentGeneration
+            ) return;
+
             showError(
-                "送信失敗：" + error.message
+                "送信失敗：" +
+                error.message
             );
 
         } finally {
 
-            busy = false;
+            if (
+                generation ===
+                currentGeneration
+            ) {
 
-            $("chatSend").disabled = false;
+                busy = false;
+
+                scheduleCooldown();
+            }
         }
     }
 
+
+    // ====================================
     // チャットリセット
+    // ====================================
 
     function reset() {
 
-        if (unsubscribe) unsubscribe();
+        generation++;
+
+        if (unsubscribe) {
+
+            unsubscribe();
+        }
 
         unsubscribe = null;
+
         chatRef = null;
 
+
+        clearTimeout(cooldownTimer);
+
+        cooldownTimer = null;
+
+
         history = [];
+
         muted = false;
+
         busy = false;
+
         lastChatTime = 0;
+
 
         $("muteButton").textContent =
             "🔊 ミュート";
 
-        $("muteButton").classList.remove("muted");
+        $("muteButton").classList.remove(
+            "muted"
+        );
+
 
         $("chatMessages").innerHTML = "";
+
         $("chatInput").value = "";
 
         $("chatStatus").textContent = "";
 
-        $("chatStatus").classList.remove("error");
+        $("chatStatus").classList.remove(
+            "error"
+        );
 
-        $("chatSend").disabled = false;
+
+        // 定型文パネルも初期化
+
+        quickPanel.hidden = true;
+
+        quickPanel.classList.remove(
+            "quick-chat-busy",
+            "quick-chat-cooldown"
+        );
+
+        updateSendButtons();
     }
 
+
+    // ====================================
     // ボタン・入力イベント
+    // ====================================
 
-    $("muteButton").onclick = toggleMute;
+    $("muteButton").onclick =
+        toggleMute;
 
-    $("chatSend").onclick = send;
+
+    $("chatSend").onclick = () => {
+
+        send();
+    };
+
 
     $("chatForm").onsubmit = event => {
 
         event.preventDefault();
     };
+
 
     $("chatInput").addEventListener(
         "keydown",
@@ -360,19 +854,35 @@ export function createChat({
         }
     );
 
+
+    // ====================================
+    // 初期状態
+    // ====================================
+
+    updateSendButtons();
+
+
+    // ====================================
     // script.jsとの連携
+    // ====================================
 
     return {
 
         start,
+
         reset,
+
         render,
 
+        updateSendButtons,
+
         get active() {
+
             return chatRef !== null;
         },
 
         get busy() {
+
             return busy;
         }
     };
