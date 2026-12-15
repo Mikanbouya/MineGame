@@ -1,7 +1,7 @@
 
 /* ========================================
    MINE MIND
-   CHAT UI v3
+   CHAT UI v4
 ======================================== */
 
 
@@ -271,6 +271,8 @@
     white-space: nowrap;
 
     box-sizing: border-box;
+
+    touch-action: manipulation;
 }
 
 #chatSend:disabled {
@@ -281,210 +283,24 @@
 
 
 /* ========================================
-   定型文開閉ボタン
+   よろしくボタン
 ======================================== */
 
-#quickChatToggle {
+#chatForm #greetingButton {
     display: flex;
 
     align-items: center;
     justify-content: center;
 
-    flex: 0 0 32px;
+    flex: 0 0 auto;
 
-    width: 32px;
+    width: auto;
+    min-width: 0;
+
     height: 36px;
 
-    min-width: 0;
-
     margin: 0;
-    padding: 0;
-
-    box-sizing: border-box;
-
-    background: #29242c;
-
-    border: 1px solid #62565b;
-
-    border-radius: 3px;
-
-    color: #d8cfd1;
-
-    font-size: 15px;
-
-    line-height: 1;
-
-    cursor: pointer;
-
-    user-select: none;
-
-    touch-action: manipulation;
-
-    transition:
-        background-color 150ms ease,
-        border-color 150ms ease;
-}
-
-#quickChatToggle.active {
-    background: #51432e;
-
-    border-color: #c3a56d;
-
-    color: #f0d59e;
-}
-
-#quickChatToggle:disabled {
-    opacity: 0.4;
-
-    cursor: not-allowed;
-}
-
-
-/* ========================================
-   定型文ポップアップ
-
-   absolute配置にすることで
-   盤面やチャット欄のサイズを維持
-======================================== */
-
-#quickChatPanel {
-    position: absolute;
-
-    left: 0;
-    right: 0;
-
-    bottom: calc(100% + 8px);
-
-    z-index: 30;
-
-    display: flex;
-
-    flex-direction: column;
-
-    gap: 8px;
-
-    width: 100%;
-
-    max-height: 180px;
-
-    overflow-y: auto;
-
-    box-sizing: border-box;
-
-    padding: 10px;
-
-    background: #211d24;
-
-    border: 1px solid #796a73;
-
-    border-radius: 5px;
-
-    box-shadow:
-        0 6px 20px rgba(0, 0, 0, 0.55);
-
-    animation:
-        quickChatOpen 120ms ease-out both;
-}
-
-
-/* =========================
-   閉じているときは完全非表示
-========================= */
-
-#quickChatPanel[hidden] {
-    display: none !important;
-}
-
-
-/* =========================
-   定型文ヘッダー
-========================= */
-
-.quick-chat-header {
-    display: flex;
-
-    align-items: center;
-    justify-content: space-between;
-
-    gap: 6px;
-
-    flex-shrink: 0;
-}
-
-.quick-chat-heading {
-    color: #bdb1b8;
-
-    font-size: 10px;
-
-    font-weight: bold;
-
-    letter-spacing: 1.5px;
-
-    user-select: none;
-}
-
-
-/* =========================
-   閉じるボタン
-========================= */
-
-#quickChatPanel .quick-chat-close {
-    display: flex;
-
-    align-items: center;
-    justify-content: center;
-
-    width: 24px;
-    height: 24px;
-
-    min-width: 0;
-
-    flex-shrink: 0;
-
-    margin: 0;
-    padding: 0;
-
-    background: transparent;
-
-    border: 1px solid transparent;
-
-    border-radius: 3px;
-
-    color: #c5b9c0;
-
-    font-size: 19px;
-
-    line-height: 1;
-
-    cursor: pointer;
-
-    touch-action: manipulation;
-}
-
-
-/* =========================
-   定型文一覧
-========================= */
-
-.quick-chat-grid {
-    display: grid;
-
-    grid-template-columns:
-        repeat(3, minmax(0, 1fr));
-
-    gap: 5px;
-}
-
-#quickChatPanel .quick-chat-button {
-    width: 100%;
-
-    min-width: 0;
-
-    min-height: 34px;
-
-    margin: 0;
-
-    padding: 6px 3px;
+    padding: 0 8px;
 
     box-sizing: border-box;
 
@@ -500,11 +316,9 @@
 
     font-weight: bold;
 
-    line-height: 1.4;
+    line-height: 1.2;
 
-    white-space: normal;
-
-    overflow-wrap: anywhere;
+    white-space: nowrap;
 
     cursor: pointer;
 
@@ -513,25 +327,23 @@
     touch-action: manipulation;
 
     transition:
-        background-color 120ms ease,
-        border-color 120ms ease;
+        background-color 150ms ease,
+        border-color 150ms ease,
+        color 150ms ease;
 }
 
-#quickChatPanel .quick-chat-button:disabled {
+#chatForm #greetingButton:disabled {
     opacity: 0.4;
 
     cursor: not-allowed;
 }
 
+#chatForm #greetingButton:active:not(:disabled) {
+    background: #625139;
 
-/* =========================
-   定型文メッセージ
+    border-color: #edc878;
 
-   通常チャットと同じサイズ
-========================= */
-
-.quick-chat-message .chat-text {
-    color: #eee8e2;
+    color: #f0d59e;
 }
 
 
@@ -541,21 +353,7 @@
 
 @media (hover: hover) {
 
-    #quickChatToggle:hover:not(:disabled) {
-
-        background: #423945;
-
-        border-color: #a0929b;
-    }
-
-    #quickChatToggle.active:hover:not(:disabled) {
-
-        background: #625139;
-
-        border-color: #edc878;
-    }
-
-    #quickChatPanel .quick-chat-button:hover:not(:disabled) {
+    #chatForm #greetingButton:hover:not(:disabled) {
 
         background: #51432e;
 
@@ -564,11 +362,9 @@
         color: #f0d59e;
     }
 
-    #quickChatPanel .quick-chat-close:hover {
+    #chatSend:hover:not(:disabled) {
 
-        background: #382c35;
-
-        color: #ffffff;
+        border-color: #c3a56d;
     }
 }
 
@@ -577,35 +373,17 @@
    キーボード操作
 ========================= */
 
-#quickChatToggle:focus-visible,
+#greetingButton:focus-visible,
 
-#quickChatPanel button:focus-visible {
+#chatSend:focus-visible,
+
+#chatInput:focus-visible,
+
+#muteButton:focus-visible {
 
     outline: 2px solid #edc878;
 
     outline-offset: 1px;
-}
-
-
-/* =========================
-   開閉アニメーション
-========================= */
-
-@keyframes quickChatOpen {
-
-    from {
-
-        opacity: 0;
-
-        transform: translateY(5px);
-    }
-
-    to {
-
-        opacity: 1;
-
-        transform: translateY(0);
-    }
 }
 
 
@@ -659,27 +437,43 @@
         padding: 6px 12px;
     }
 
-    #quickChatToggle {
+    #chatForm #greetingButton {
 
-        flex-basis: 36px;
+        height: 38px !important;
 
-        width: 36px;
+        padding: 0 8px;
 
-        height: 38px;
+        font-size: 11px;
+    }
+}
+
+
+/* =========================
+   小さいスマートフォン
+========================= */
+
+@media (max-width: 360px) {
+
+    #chatForm {
+
+        gap: 4px;
     }
 
-    #quickChatPanel {
+    #chatForm #greetingButton {
 
-        padding: 8px;
+        padding: 0 5px !important;
 
-        max-height: 180px;
+        font-size: 10px !important;
     }
 
-    #quickChatPanel .quick-chat-button {
+    #chatSend {
 
-        min-height: 36px;
+        padding: 6px 8px;
+    }
 
-        font-size: 12px;
+    #chatInput {
+
+        padding: 6px;
     }
 }
 
@@ -690,14 +484,7 @@
 
 @media (prefers-reduced-motion: reduce) {
 
-    #quickChatPanel {
-
-        animation: none;
-    }
-
-    #quickChatToggle,
-
-    #quickChatPanel .quick-chat-button {
+    #chatForm #greetingButton {
 
         transition: none;
     }
