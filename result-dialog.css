@@ -1,0 +1,426 @@
+
+/* =========================
+   勝敗結果ダイアログ
+========================= */
+
+.result-dialog {
+    --result-color: #edc878;
+    --result-border: #a88a58;
+    --result-glow: #edc87826;
+
+    position: fixed;
+    inset: 0;
+
+    width: min(720px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+
+    margin: auto;
+    padding: 0;
+
+    box-sizing: border-box;
+    overflow: auto;
+
+    background: #18151b;
+    color: #f4eee4;
+
+    border: 1px solid var(--result-border);
+    border-radius: 12px;
+
+    text-align: center;
+
+    box-shadow:
+        0 24px 90px #000c,
+        0 0 50px var(--result-glow);
+}
+
+.result-dialog:not([open]) {
+    display: none;
+}
+
+.result-dialog[open] {
+    animation: result-slide-in
+        0.65s cubic-bezier(0.16, 1, 0.3, 1)
+        both;
+}
+
+
+/* =========================
+   背景
+========================= */
+
+.result-dialog::backdrop {
+    background: rgba(5, 4, 7, 0.85);
+
+    backdrop-filter: blur(3px);
+}
+
+
+/* =========================
+   勝利・敗北・引き分け
+========================= */
+
+.result-dialog[data-result="win"] {
+    --result-color: #edc878;
+    --result-border: #a88a58;
+    --result-glow: #edc87826;
+}
+
+.result-dialog[data-result="lose"] {
+    --result-color: #e15d68;
+    --result-border: #a64b55;
+    --result-glow: #e15d6826;
+}
+
+.result-dialog[data-result="draw"] {
+    --result-color: #c9cbd2;
+    --result-border: #858892;
+    --result-glow: #c9cbd220;
+}
+
+
+/* =========================
+   勝敗タイトル
+========================= */
+
+.result-dialog-header {
+    padding: 36px 20px 30px;
+
+    background: linear-gradient(
+        180deg,
+        var(--result-glow),
+        transparent
+    );
+
+    border-bottom:
+        1px solid var(--result-border);
+}
+
+.result-dialog-label {
+    margin-bottom: 14px;
+
+    color: var(--result-color);
+
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 5px;
+}
+
+.result-dialog-title {
+    margin: 0;
+
+    color: var(--result-color);
+
+    font-family: Georgia, serif;
+    font-size: clamp(40px, 9vw, 86px);
+    font-weight: bold;
+
+    line-height: 1.2;
+    letter-spacing: 0.1em;
+
+    text-shadow:
+        0 0 30px var(--result-glow),
+        0 5px 10px #0008;
+}
+
+
+/* =========================
+   結果内容
+========================= */
+
+.result-dialog-body {
+    padding: 28px 36px 36px;
+}
+
+.result-dialog-subtitle {
+    margin: 0 0 12px;
+
+    color: var(--result-color);
+
+    font-size: 26px;
+    font-weight: bold;
+}
+
+.result-dialog-reason {
+    margin: 0 0 28px;
+
+    color: #c6bfc3;
+
+    font-size: 15px;
+    line-height: 1.8;
+}
+
+
+/* =========================
+   スコア比較
+========================= */
+
+.result-dialog-scores {
+    display: grid;
+
+    grid-template-columns:
+        minmax(0, 1fr)
+        minmax(0, 1fr);
+
+    gap: 16px;
+
+    margin-bottom: 30px;
+}
+
+.result-dialog-player {
+    min-width: 0;
+
+    padding: 22px 12px;
+
+    background: #100e13;
+
+    border: 1px solid #4a424b;
+    border-radius: 8px;
+}
+
+.result-dialog-player[data-outcome="win"] {
+    border-color: #a88a58;
+}
+
+.result-dialog-player[data-outcome="lose"] {
+    border-color: #85424b;
+}
+
+.result-dialog-player-label {
+    margin-bottom: 8px;
+
+    color: #aaa1aa;
+
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 2px;
+}
+
+.result-dialog-player-name {
+    overflow: hidden;
+
+    margin-bottom: 14px;
+
+    color: #f4eee4;
+
+    font-size: 16px;
+    font-weight: bold;
+
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.result-dialog-score {
+    color: #f4eee4;
+
+    font-size: clamp(22px, 5vw, 42px);
+    font-weight: bold;
+}
+
+.result-dialog-outcome {
+    margin-top: 12px;
+
+    font-size: 15px;
+    font-weight: bold;
+    letter-spacing: 3px;
+}
+
+.result-dialog-player[data-outcome="win"]
+.result-dialog-outcome {
+    color: #edc878;
+}
+
+.result-dialog-player[data-outcome="lose"]
+.result-dialog-outcome {
+    color: #e15d68;
+}
+
+.result-dialog-player[data-outcome="draw"]
+.result-dialog-outcome {
+    color: #c9cbd2;
+}
+
+
+/* =========================
+   操作ボタン
+========================= */
+
+.result-dialog-actions {
+    display: flex;
+
+    justify-content: center;
+    flex-wrap: wrap;
+
+    gap: 12px;
+}
+
+.result-dialog-button {
+    flex: 1 1 140px;
+
+    max-width: 260px;
+    min-height: 48px;
+
+    margin: 0;
+    padding: 12px 18px;
+
+    box-sizing: border-box;
+
+    background: #302a33;
+    color: #f4eee4;
+
+    border: 1px solid #746873;
+    border-radius: 6px;
+
+    font-size: 15px;
+    font-weight: bold;
+
+    cursor: pointer;
+
+    transition:
+        background 0.15s,
+        border-color 0.15s,
+        transform 0.1s;
+}
+
+.result-dialog-button:hover:not(:disabled) {
+    background: #443b48;
+
+    border-color: #a99ca8;
+}
+
+.result-dialog-button:active:not(:disabled) {
+    transform: scale(0.98);
+}
+
+.result-dialog-button:focus-visible {
+    outline: 2px solid var(--result-color);
+    outline-offset: 3px;
+}
+
+.result-dialog-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+
+/* =========================
+   マッチ終了ボタン
+========================= */
+
+.result-dialog-finish {
+    background: var(--result-glow);
+
+    color: var(--result-color);
+
+    border-color: var(--result-border);
+}
+
+.result-dialog-finish:hover:not(:disabled) {
+    background: #39313b;
+
+    border-color: var(--result-color);
+}
+
+.result-dialog-message {
+    margin-top: 14px;
+
+    color: #bcb2bc;
+
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+
+/* =========================
+   上から登場する演出
+========================= */
+
+@keyframes result-slide-in {
+
+    from {
+        opacity: 0;
+
+        transform:
+            translateY(-110vh)
+            scale(0.96);
+    }
+
+    to {
+        opacity: 1;
+
+        transform:
+            translateY(0)
+            scale(1);
+    }
+}
+
+
+/* =========================
+   スマートフォン対応
+========================= */
+
+@media (max-width: 600px) {
+
+    .result-dialog-header {
+        padding: 26px 12px 22px;
+    }
+
+    .result-dialog-label {
+        font-size: 10px;
+        letter-spacing: 3px;
+    }
+
+    .result-dialog-title {
+        font-size: clamp(34px, 10vw, 56px);
+    }
+
+    .result-dialog-body {
+        padding: 22px 16px 24px;
+    }
+
+    .result-dialog-subtitle {
+        font-size: 21px;
+    }
+
+    .result-dialog-reason {
+        font-size: 13px;
+        margin-bottom: 20px;
+    }
+
+    .result-dialog-scores {
+        gap: 10px;
+        margin-bottom: 22px;
+    }
+
+    .result-dialog-player {
+        padding: 16px 8px;
+    }
+
+    .result-dialog-player-name {
+        font-size: 13px;
+    }
+
+    .result-dialog-outcome {
+        font-size: 12px;
+    }
+
+    .result-dialog-button {
+        font-size: 13px;
+        padding: 10px 12px;
+    }
+}
+
+
+/* =========================
+   アニメーション軽減設定
+========================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .result-dialog[open] {
+        animation: none;
+    }
+
+    .result-dialog-button {
+        transition: none;
+    }
+}
