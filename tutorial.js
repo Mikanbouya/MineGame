@@ -1,16 +1,40 @@
+
 (() => {
 
     const $ = id => document.getElementById(id);
 
     let currentStep = 0;
 
-    let japanese = false;
-
     let timers = [];
+
+    const MAX_STAMINA = 5;
 
     const reducedMotion = window.matchMedia(
         "(prefers-reduced-motion: reduce)"
     ).matches;
+
+
+    // =========================
+    // 共通言語管理
+    // =========================
+
+    function getLanguage() {
+
+        return window.MineLanguage?.get?.()
+            ?? (
+                document.documentElement.lang === "ja"
+                    ? "ja"
+                    : "en"
+            );
+    }
+
+    function tr(ja, en) {
+
+        return getLanguage() === "ja"
+            ? ja
+            : en;
+    }
+
 
     // =========================
     // 日本語・英語
@@ -40,8 +64,8 @@
             placed: "地雷設置完了",
             hidden: "移動側には地雷が見えない",
 
-            vertical: "縦移動：スタミナ -1.0",
-            horizontal: "横移動：スタミナ -0.5",
+            vertical: "縦移動：スタミナ -2",
+            horizontal: "横移動：スタミナ -1",
 
             passing: "地雷の上を通過",
             safe: "通過しただけならセーフ！",
@@ -77,9 +101,10 @@
                     title: "スタミナと移動",
 
                     description:
-                        "移動側は毎ターン2.5のスタミナを持ちます。\n" +
-                        "縦移動は1.0、横移動は0.5を消費します。\n" +
-                        "斜め移動はできません。"
+                        "移動側は毎ターン5のスタミナを持ちます。\n" +
+                        "縦移動は2、横移動は1を消費します。\n" +
+                        "後退はできますが、斜め移動はできません。\n" +
+                        "そのターンの開始地点には戻れません。"
                 },
 
                 {
@@ -124,7 +149,7 @@
                         "第1ラウンド終了後、自動で役割を交代します。\n" +
                         "第2ラウンド終了後、お互いの確定到達記録を比較します。\n" +
                         "ゴールに近い方が勝利。同じ行なら引き分けです。\n" +
-                        "両者が再戦を選択すると、次の試合が始まります。"
+                        "10秒以内に両者が再戦を選択すると、次の試合が始まります。"
                 }
             ]
         },
@@ -151,8 +176,8 @@
             placed: "MINES PLACED",
             hidden: "MINES ARE HIDDEN FROM THE RUNNER",
 
-            vertical: "VERTICAL MOVE: -1.0",
-            horizontal: "HORIZONTAL MOVE: -0.5",
+            vertical: "VERTICAL MOVE: -2",
+            horizontal: "HORIZONTAL MOVE: -1",
 
             passing: "CROSSING A MINE",
             safe: "SAFE TO PASS THROUGH!",
@@ -188,9 +213,10 @@
                     title: "STAMINA AND MOVEMENT",
 
                     description:
-                        "The Runner starts each turn with 2.5 stamina.\n" +
-                        "Vertical movement costs 1.0. Horizontal movement costs 0.5.\n" +
-                        "Diagonal movement is not allowed."
+                        "The Runner starts each turn with 5 stamina.\n" +
+                        "Vertical movement costs 2. Horizontal movement costs 1.\n" +
+                        "Moving backward is allowed, but diagonal movement is not.\n" +
+                        "You cannot return to the tile where your turn started."
                 },
 
                 {
@@ -235,7 +261,7 @@
                         "Roles automatically swap after the first round.\n" +
                         "After both rounds, the player with the confirmed score closest to the goal wins.\n" +
                         "Equal scores result in a draw.\n" +
-                        "Both players must select Rematch to start another match."
+                        "Both players must select Rematch within 10 seconds to start another match."
                 }
             ]
         }
@@ -243,10 +269,10 @@
 
     function lang() {
 
-        return japanese
-            ? translations.ja
-            : translations.en;
+        return translations[getLanguage()]
+            || translations.en;
     }
+
 
     // =========================
     // アニメーション管理
@@ -279,6 +305,7 @@
         $("tutorialAnimationStatus").textContent =
             text;
     }
+
 
     // =========================
     // 盤面
@@ -415,6 +442,7 @@
         }
     }
 
+
     // =========================
     // A〜Hの表示
     // =========================
@@ -437,8 +465,12 @@
 
     createLabels();
 
+
     // =========================
     // スタミナ
+    // 最大5
+    // 縦移動 -2
+    // 横移動 -1
     // =========================
 
     function showStamina(value) {
@@ -449,20 +481,20 @@
             lang().stamina;
 
         $("tutorialStaminaValue").textContent =
-            value.toFixed(1) + " / 2.5";
+            value + " / " + MAX_STAMINA;
 
         const bar = $("tutorialStaminaBar");
 
         bar.innerHTML = "";
 
-        for (let i = 0; i < 5; i++) {
+        for (let i = 0; i < MAX_STAMINA; i++) {
 
             const unit =
                 document.createElement("div");
 
             unit.className = "tutorialStaminaUnit";
 
-            if (i < Math.round(value * 2)) {
+            if (i < value) {
 
                 unit.classList.add("active");
             }
@@ -470,6 +502,7 @@
             bar.appendChild(unit);
         }
     }
+
 
     // =========================
     // STEP 1
@@ -492,6 +525,7 @@
         $("tutorialMoveDescription").textContent =
             lang().moveDescription;
     }
+
 
     // =========================
     // STEP 2
@@ -543,6 +577,7 @@
         }, 2700);
     }
 
+
     // =========================
     // STEP 3
     // スタミナ
@@ -560,7 +595,7 @@
 
         drawBoard({ player: start });
 
-        showStamina(2.5);
+        showStamina(MAX_STAMINA);
 
         later(() => {
 
@@ -571,7 +606,7 @@
                 path: [start]
             });
 
-            showStamina(1.5);
+            showStamina(3);
 
             setStatus(lang().vertical);
 
@@ -586,7 +621,7 @@
                 path: [start, first]
             });
 
-            showStamina(1.0);
+            showStamina(2);
 
             setStatus(lang().horizontal);
 
@@ -614,6 +649,7 @@
         }, 3500);
     }
 
+
     // =========================
     // STEP 4
     // 地雷通過
@@ -636,7 +672,7 @@
             mines: [mine, secondMine]
         });
 
-        showStamina(2.5);
+        showStamina(MAX_STAMINA);
 
         later(() => {
 
@@ -649,7 +685,7 @@
                 path: [start]
             });
 
-            showStamina(1.5);
+            showStamina(3);
 
             setStatus(lang().passing);
 
@@ -666,12 +702,13 @@
                 path: [start, mine]
             });
 
-            showStamina(1.0);
+            showStamina(2);
 
             setStatus(lang().safe);
 
         }, 2000);
     }
+
 
     // =========================
     // STEP 5
@@ -700,7 +737,7 @@
             mines
         });
 
-        showStamina(2.5);
+        showStamina(MAX_STAMINA);
 
         later(() => {
 
@@ -713,7 +750,7 @@
                 path: [start]
             });
 
-            showStamina(1.5);
+            showStamina(3);
 
         }, 700);
 
@@ -728,7 +765,7 @@
                 path: [start, first]
             });
 
-            showStamina(1.0);
+            showStamina(2);
 
             setStatus(lang().endTurn);
 
@@ -754,17 +791,19 @@
                 safePosition: safeTile
             });
 
-            showStamina(2.5);
+            showStamina(MAX_STAMINA);
 
             setStatus(
 
-                japanese
-                    ? "生存！ 到達記録：1 / 9"
-                    : "SURVIVED! CONFIRMED SCORE: 1 / 9"
+                tr(
+                    "生存！ 到達記録：1 / 9",
+                    "SURVIVED! CONFIRMED SCORE: 1 / 9"
+                )
             );
 
         }, 3400);
     }
+
 
     // =========================
     // STEP 6
@@ -806,9 +845,10 @@
             mines: firstTurnMines
         });
 
-        showStamina(2.5);
+        showStamina(MAX_STAMINA);
 
         setStatus("TURN 1");
+
 
         // 1マス目まで移動
 
@@ -823,11 +863,12 @@
                 path: [start]
             });
 
-            showStamina(1.5);
+            showStamina(3);
 
             setStatus(lang().endTurn);
 
         }, 700);
+
 
         // 安全に終了
 
@@ -844,12 +885,14 @@
 
             setStatus(
 
-                japanese
-                    ? "安全に終了：到達記録1"
-                    : "SAFE TURN END: SCORE 1"
+                tr(
+                    "安全に終了：到達記録1",
+                    "SAFE TURN END: SCORE 1"
+                )
             );
 
         }, 1400);
+
 
         // 次のターン開始
 
@@ -864,11 +907,12 @@
                 safePosition: safeTile
             });
 
-            showStamina(2.5);
+            showStamina(MAX_STAMINA);
 
             setStatus("TURN 2");
 
         }, 2300);
+
 
         // 2マス目まで移動
 
@@ -883,9 +927,10 @@
                 safePosition: safeTile
             });
 
-            showStamina(1.5);
+            showStamina(3);
 
         }, 3100);
+
 
         // 3マス目の地雷へ移動
 
@@ -902,11 +947,12 @@
                 path: [first]
             });
 
-            showStamina(0.5);
+            showStamina(1);
 
             setStatus(lang().hitMine);
 
         }, 3900);
+
 
         // 爆死
 
@@ -925,12 +971,14 @@
 
             setStatus(
 
-                japanese
-                    ? "爆死！ このターンの移動は無効"
-                    : "ELIMINATED! THIS TURN DOES NOT COUNT"
+                tr(
+                    "爆死！ このターンの移動は無効",
+                    "ELIMINATED! THIS TURN DOES NOT COUNT"
+                )
             );
 
         }, 4700);
+
 
         // 最終到達記録
 
@@ -945,13 +993,15 @@
 
             setStatus(
 
-                japanese
-                    ? "最終到達記録：1 / 9"
-                    : "FINAL SCORE: 1 / 9"
+                tr(
+                    "最終到達記録：1 / 9",
+                    "FINAL SCORE: 1 / 9"
+                )
             );
 
         }, 5800);
     }
+
 
     // =========================
     // STEP 7
@@ -980,7 +1030,7 @@
             mines
         });
 
-        showStamina(2.5);
+        showStamina(MAX_STAMINA);
 
         later(() => {
 
@@ -993,7 +1043,7 @@
                 path: [start]
             });
 
-            showStamina(1.5);
+            showStamina(3);
 
         }, 800);
 
@@ -1010,7 +1060,7 @@
                 goal: true
             });
 
-            showStamina(0.5);
+            showStamina(1);
 
             setStatus(lang().goal);
 
@@ -1020,13 +1070,15 @@
 
             setStatus(
 
-                japanese
-                    ? "到達記録：9 / 9"
-                    : "FINAL SCORE: 9 / 9"
+                tr(
+                    "到達記録：9 / 9",
+                    "FINAL SCORE: 9 / 9"
+                )
             );
 
         }, 2500);
     }
+
 
     // =========================
     // STEP 8
@@ -1055,23 +1107,26 @@
 
         left.textContent =
 
-            japanese
-                ? "あなた\n💣 地雷側"
-                : "YOU\n💣 MINE SETTER";
+            tr(
+                "あなた\n💣 地雷側",
+                "YOU\n💣 MINE SETTER"
+            );
 
         right.textContent =
 
-            japanese
-                ? "相手\n♟ 移動側"
-                : "OPPONENT\n♟ RUNNER";
+            tr(
+                "相手\n♟ 移動側",
+                "OPPONENT\n♟ RUNNER"
+            );
 
         later(() => {
 
             heading.textContent =
 
-                japanese
-                    ? "自動で役割交代"
-                    : "AUTOMATIC ROLE SWAP";
+                tr(
+                    "自動で役割交代",
+                    "AUTOMATIC ROLE SWAP"
+                );
 
         }, 1200);
 
@@ -1081,15 +1136,17 @@
 
             left.textContent =
 
-                japanese
-                    ? "あなた\n♟ 移動側"
-                    : "YOU\n♟ RUNNER";
+                tr(
+                    "あなた\n♟ 移動側",
+                    "YOU\n♟ RUNNER"
+                );
 
             right.textContent =
 
-                japanese
-                    ? "相手\n💣 地雷側"
-                    : "OPPONENT\n💣 MINE SETTER";
+                tr(
+                    "相手\n💣 地雷側",
+                    "OPPONENT\n💣 MINE SETTER"
+                );
 
         }, 2300);
 
@@ -1099,25 +1156,29 @@
 
             left.textContent =
 
-                japanese
-                    ? "あなた\n7 / 9"
-                    : "YOU\n7 / 9";
+                tr(
+                    "あなた\n7 / 9",
+                    "YOU\n7 / 9"
+                );
 
             right.textContent =
 
-                japanese
-                    ? "相手\n4 / 9"
-                    : "OPPONENT\n4 / 9";
+                tr(
+                    "相手\n4 / 9",
+                    "OPPONENT\n4 / 9"
+                );
 
             setStatus(
 
-                japanese
-                    ? "ゴールに近いあなたの勝利！"
-                    : "YOU WIN!"
+                tr(
+                    "ゴールに近いあなたの勝利！",
+                    "YOU WIN!"
+                )
             );
 
         }, 4000);
     }
+
 
     // =========================
     // ステップ描画
@@ -1146,7 +1207,27 @@
 
         $("tutorialLanguage").textContent =
 
-            japanese ? "JP / EN" : "EN / JP";
+            tr(
+                "JP / EN",
+                "EN / JP"
+            );
+
+        $("tutorialLanguage").setAttribute(
+
+            "aria-label",
+
+            tr(
+                "英語に切り替える",
+                "Switch to Japanese"
+            )
+        );
+
+        $("tutorialLanguage").title =
+
+            tr(
+                "英語に切り替える",
+                "Switch to Japanese"
+            );
 
         $("tutorialStepNumber").textContent =
 
@@ -1251,16 +1332,12 @@
         }
     }
 
+
     // =========================
     // 開く・閉じる
     // =========================
 
     function openTutorial() {
-
-        japanese =
-
-            $("languageButton").textContent.trim()
-            === "JP / EN";
 
         currentStep = 0;
 
@@ -1284,26 +1361,43 @@
 
     $("tutorialBack").onclick = closeTutorial;
 
+
     // =========================
     // 言語切り替え
     // =========================
 
     $("tutorialLanguage").onclick = () => {
 
-        japanese = !japanese;
+        if (window.MineLanguage) {
 
-        const titleJapaneseNow =
+            window.MineLanguage.toggle();
 
-            $("languageButton").textContent.trim()
-            === "JP / EN";
-
-        if (titleJapaneseNow !== japanese) {
+        } else {
 
             $("languageButton").click();
-        }
 
-        renderTutorial();
+            renderTutorial();
+        }
     };
+
+
+    // =========================
+    // 共通言語変更イベント
+    // =========================
+
+    window.addEventListener(
+
+        "mine-language-change",
+
+        () => {
+
+            if (!$("tutorialScreen").hidden) {
+
+                renderTutorial();
+            }
+        }
+    );
+
 
     // =========================
     // 前へ
@@ -1318,6 +1412,7 @@
             renderTutorial();
         }
     };
+
 
     // =========================
     // 次へ
@@ -1337,6 +1432,7 @@
         }
     };
 
+
     // =========================
     // 再生
     // =========================
@@ -1345,6 +1441,7 @@
 
         renderTutorial();
     };
+
 
     // =========================
     // ESCキー
