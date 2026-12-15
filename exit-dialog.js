@@ -3,11 +3,31 @@
    退出ダイアログ管理
 ========================= */
 
-export function createExitDialog() {
+export function createExitDialog({
+    getLanguage = () =>
+        window.MineLanguage?.get?.() ??
+        (
+            document.documentElement.lang === "ja"
+                ? "ja"
+                : "en"
+        )
+} = {}) {
 
     let pendingResolve = null;
 
     let lastVictoryKey = "";
+
+
+    /* =========================
+       共通言語管理
+    ========================= */
+
+    function tr(ja, en) {
+
+        return getLanguage() === "ja"
+            ? ja
+            : en;
+    }
 
 
     /* =========================
@@ -37,14 +57,20 @@ export function createExitDialog() {
             id="exitConfirmTitle"
             class="exit-dialog-title"
         >
-            対戦から退出しますか？
+            ${tr(
+                "対戦から退出しますか？",
+                "Leave the match?"
+            )}
         </h2>
 
         <p
             id="exitConfirmDescription"
             class="exit-dialog-description"
         >
-            途中退出は敗北として扱われます。
+            ${tr(
+                "途中退出は敗北として扱われます。",
+                "Leaving the match early will count as a defeat."
+            )}
         </p>
 
         <div class="exit-dialog-actions">
@@ -57,7 +83,10 @@ export function createExitDialog() {
                 "
                 autofocus
             >
-                対戦に戻る
+                ${tr(
+                    "対戦に戻る",
+                    "Return to Match"
+                )}
             </button>
 
             <button
@@ -67,7 +96,10 @@ export function createExitDialog() {
                     exit-dialog-confirm
                 "
             >
-                退出する
+                ${tr(
+                    "退出する",
+                    "Leave Match"
+                )}
             </button>
 
         </div>
@@ -107,15 +139,20 @@ export function createExitDialog() {
             id="exitVictoryTitle"
             class="exit-dialog-title"
         >
-            相手が退出しました
+            ${tr(
+                "相手が退出しました",
+                "Opponent Left"
+            )}
         </h2>
 
         <p
             id="exitVictoryDescription"
             class="exit-dialog-description"
         >
-            相手の途中退出により、
-            あなたの勝利です。
+            ${tr(
+                "相手の途中退出により、あなたの勝利です。",
+                "You won because your opponent left the match."
+            )}
         </p>
 
         <div class="exit-dialog-actions">
@@ -128,7 +165,10 @@ export function createExitDialog() {
                 "
                 autofocus
             >
-                マッチ終了
+                ${tr(
+                    "マッチ終了",
+                    "Finish Match"
+                )}
             </button>
 
         </div>
@@ -158,6 +198,88 @@ export function createExitDialog() {
         victoryDialog.querySelector(
             ".exit-dialog-finish"
         );
+
+
+    /* =========================
+       テキスト要素取得
+    ========================= */
+
+    const confirmTitle =
+        confirmDialog.querySelector(
+            "#exitConfirmTitle"
+        );
+
+    const confirmDescription =
+        confirmDialog.querySelector(
+            "#exitConfirmDescription"
+        );
+
+    const victoryTitle =
+        victoryDialog.querySelector(
+            "#exitVictoryTitle"
+        );
+
+    const victoryDescription =
+        victoryDialog.querySelector(
+            "#exitVictoryDescription"
+        );
+
+
+    /* =========================
+       言語更新
+    ========================= */
+
+    function updateLanguage() {
+
+        confirmTitle.textContent = tr(
+
+            "対戦から退出しますか？",
+
+            "Leave the match?"
+        );
+
+        confirmDescription.textContent = tr(
+
+            "途中退出は敗北として扱われます。",
+
+            "Leaving the match early will count as a defeat."
+        );
+
+        cancelButton.textContent = tr(
+
+            "対戦に戻る",
+
+            "Return to Match"
+        );
+
+        confirmButton.textContent = tr(
+
+            "退出する",
+
+            "Leave Match"
+        );
+
+        victoryTitle.textContent = tr(
+
+            "相手が退出しました",
+
+            "Opponent Left"
+        );
+
+        victoryDescription.textContent = tr(
+
+            "相手の途中退出により、あなたの勝利です。",
+
+            "You won because your opponent left the match."
+        );
+
+        finishButton.textContent = tr(
+
+            "マッチ終了",
+
+            "Finish Match"
+        );
+    }
 
 
     /* =========================
@@ -196,6 +318,8 @@ export function createExitDialog() {
 
             return Promise.resolve(false);
         }
+
+        updateLanguage();
 
         return new Promise(resolve => {
 
@@ -321,6 +445,8 @@ export function createExitDialog() {
         // 確認画面を先に閉じる
 
         closeConfirm();
+
+        updateLanguage();
 
         try {
 
@@ -463,7 +589,28 @@ export function createExitDialog() {
         closeVictory();
 
         lastVictoryKey = "";
+
+        updateLanguage();
     }
+
+
+    /* =========================
+       言語変更イベント
+    ========================= */
+
+    window.addEventListener(
+
+        "mine-language-change",
+
+        updateLanguage
+    );
+
+
+    /* =========================
+       初期言語を反映
+    ========================= */
+
+    updateLanguage();
 
 
     /* =========================
@@ -483,6 +630,8 @@ export function createExitDialog() {
         syncState,
 
         reset,
+
+        updateLanguage,
 
         get isConfirmOpen() {
 
