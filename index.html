@@ -12,16 +12,16 @@
     <title>MINE MIND</title>
 
     <link rel="stylesheet" href="style.css?v=9">
-    <link rel="stylesheet" href="game-ui.css?v=1">
+    <link rel="stylesheet" href="game-ui.css?v=2">
     <link rel="stylesheet" href="board.css?v=1">
-    <link rel="stylesheet" href="chat.css?v=1">
+    <link rel="stylesheet" href="chat.css?v=2">
     <link rel="stylesheet" href="profile.css?v=2">
 
     <link rel="stylesheet" href="title.css?v=1">
     <link rel="stylesheet" href="tutorial.css?v=2">
     <link rel="stylesheet" href="matchmaking.css?v=1">
 
-    <link rel="stylesheet" href="timer.css?v=1">
+    <link rel="stylesheet" href="timer.css?v=2">
     <link rel="stylesheet" href="exit-dialog.css?v=1">
     <link rel="stylesheet" href="result-dialog.css?v=1">
 
@@ -73,7 +73,7 @@
         </div>
 
         <div class="titleVersion">
-            MINE MIND / 0.6.3
+            MINE MIND / 0.6.4
         </div>
 
     </div>
@@ -325,23 +325,32 @@
 
                     <div class="buttons">
 
-                        <button id="confirm" hidden>
+                        <button id="confirm"
+                                type="button"
+                                hidden>
                             地雷設置完了
                         </button>
 
-                        <button id="end" hidden>
-                            ターン終了
+                        <button id="end"
+                                type="button"
+                                hidden>
+                            移動完了
                         </button>
 
-                        <button id="restart" hidden>
+                        <button id="restart"
+                                type="button"
+                                hidden>
                             再戦
                         </button>
 
-                        <button id="nextMatch" hidden>
+                        <button id="nextMatch"
+                                type="button"
+                                hidden>
                             対戦
                         </button>
 
-                        <button id="leave">
+                        <button id="leave"
+                                type="button">
                             退出
                         </button>
 
@@ -369,6 +378,11 @@
                     </div>
 
                     <div id="chatMessages"></div>
+
+                    <!--
+                        定型文パネルは
+                        chat.js v2で自動生成
+                    -->
 
                     <form id="chatForm"
                           onsubmit="return false;">
@@ -408,7 +422,7 @@
 
     <script src="./game-ui.js?v=1"></script>
 
-    <script type="module" src="./script.js?v=22"></script>
+    <script type="module" src="./script.js?v=23"></script>
 
 </body>
 
