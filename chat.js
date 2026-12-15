@@ -11,19 +11,11 @@ import {
 
 
 // ========================================
-// 定型文一覧
+// チャット設定
 // ========================================
 
-const QUICK_MESSAGES = [
-    "よろしく！",
-    "ナイス！",
-    "ありがとう！",
-    "ごめん！",
-    "強いね！",
-    "GG！"
-];
-
 const CHAT_COOLDOWN = 1000;
+const MAX_CHAT_LENGTH = 100;
 
 
 // ========================================
@@ -34,7 +26,8 @@ export function createChat({
     getUid,
     getState,
     getRoomId,
-    getPlayerProfile
+    getPlayerProfile,
+    getLanguage = () => "ja"
 }) {
 
     const $ = id => document.getElementById(id);
@@ -50,258 +43,62 @@ export function createChat({
     let generation = 0;
     let cooldownTimer = null;
 
-    let quickOpen = false;
-
 
     // ====================================
-    // 定型文開閉ボタン
+    // 言語判定
     // ====================================
 
-    const quickToggle =
-        document.createElement("button");
+    function isEnglish() {
 
-    quickToggle.id = "quickChatToggle";
+        return getLanguage() === "en";
+    }
 
-    quickToggle.className =
-        "quick-chat-toggle";
+    function tr(ja, en) {
 
-    quickToggle.type = "button";
-
-    quickToggle.textContent = "💬";
-
-    quickToggle.title = "定型文";
-
-    quickToggle.setAttribute(
-        "aria-label",
-        "定型文を開く"
-    );
-
-    quickToggle.setAttribute(
-        "aria-expanded",
-        "false"
-    );
-
-    quickToggle.setAttribute(
-        "aria-controls",
-        "quickChatPanel"
-    );
-
-    quickToggle.disabled = true;
-
-
-    // ====================================
-    // 定型文パネル生成
-    // ====================================
-
-    const quickPanel =
-        document.createElement("div");
-
-    quickPanel.id = "quickChatPanel";
-
-    quickPanel.className =
-        "quick-chat-panel";
-
-    quickPanel.hidden = true;
-
-
-    // ====================================
-    // 定型文ヘッダー
-    // ====================================
-
-    const quickHeader =
-        document.createElement("div");
-
-    quickHeader.className =
-        "quick-chat-header";
-
-    const quickHeading =
-        document.createElement("div");
-
-    quickHeading.className =
-        "quick-chat-heading";
-
-    quickHeading.textContent =
-        "QUICK CHAT";
-
-    const quickClose =
-        document.createElement("button");
-
-    quickClose.type = "button";
-
-    quickClose.className =
-        "quick-chat-close";
-
-    quickClose.textContent = "×";
-
-    quickClose.setAttribute(
-        "aria-label",
-        "定型文を閉じる"
-    );
-
-    quickHeader.appendChild(
-        quickHeading
-    );
-
-    quickHeader.appendChild(
-        quickClose
-    );
-
-    quickPanel.appendChild(
-        quickHeader
-    );
-
-
-    // ====================================
-    // 定型文ボタン一覧
-    // ====================================
-
-    const quickGrid =
-        document.createElement("div");
-
-    quickGrid.className =
-        "quick-chat-grid";
-
-    quickPanel.appendChild(
-        quickGrid
-    );
-
-    const quickButtons = [];
-
-    for (const phrase of QUICK_MESSAGES) {
-
-        const button =
-            document.createElement("button");
-
-        button.type = "button";
-
-        button.className =
-            "quick-chat-button";
-
-        button.textContent = phrase;
-
-        button.disabled = true;
-
-        button.addEventListener(
-            "click",
-            () => {
-
-                send(phrase);
-            }
-        );
-
-        quickGrid.appendChild(button);
-
-        quickButtons.push(button);
+        return isEnglish() ? en : ja;
     }
 
 
     // ====================================
-    // 入力欄へ配置
+    // よろしくボタン
     // ====================================
 
-    const chatForm = $("chatForm");
+    const greetingButton =
+        document.createElement("button");
 
-    chatForm.prepend(quickToggle);
+    greetingButton.id = "greetingButton";
 
-    chatForm.appendChild(quickPanel);
+    greetingButton.className =
+        "greeting-button";
 
+    greetingButton.type = "button";
 
-    // ====================================
-    // 定型文パネル開閉
-    // ====================================
+    greetingButton.disabled = true;
 
-    function setQuickOpen(open) {
+    greetingButton.textContent =
+        tr("よろしく！", "Good luck!");
 
-        quickOpen = Boolean(
-            open &&
-            chatRef &&
-            getState() &&
-            !getState().departedUid
-        );
+    greetingButton.style.cssText = `
+        flex-shrink: 0;
+        width: auto;
+        min-width: 0;
+        height: 36px;
+        padding: 0 8px;
+        margin: 0;
+        font-size: 11px;
+        white-space: nowrap;
+        box-sizing: border-box;
+    `;
 
-        quickPanel.hidden = !quickOpen;
-
-        quickToggle.classList.toggle(
-            "active",
-            quickOpen
-        );
-
-        quickToggle.setAttribute(
-            "aria-expanded",
-            String(quickOpen)
-        );
-
-        quickToggle.setAttribute(
-            "aria-label",
-            quickOpen
-                ? "定型文を閉じる"
-                : "定型文を開く"
-        );
-    }
-
-
-    quickToggle.addEventListener(
-        "click",
-        event => {
-
-            event.stopPropagation();
-
-            if (quickToggle.disabled) return;
-
-            setQuickOpen(!quickOpen);
-        }
+    $("chatForm").prepend(
+        greetingButton
     );
 
-
-    quickClose.addEventListener(
+    greetingButton.addEventListener(
         "click",
         () => {
 
-            setQuickOpen(false);
-
-            quickToggle.focus();
-        }
-    );
-
-
-    // ====================================
-    // パネル外クリックで閉じる
-    // ====================================
-
-    document.addEventListener(
-        "pointerdown",
-        event => {
-
-            if (!quickOpen) return;
-
-            if (
-                quickPanel.contains(event.target) ||
-                quickToggle.contains(event.target)
-            ) return;
-
-            setQuickOpen(false);
-        }
-    );
-
-
-    // ====================================
-    // ESCキーで閉じる
-    // ====================================
-
-    document.addEventListener(
-        "keydown",
-        event => {
-
-            if (
-                event.key !== "Escape" ||
-                !quickOpen
-            ) return;
-
-            event.preventDefault();
-
-            setQuickOpen(false);
-
-            quickToggle.focus();
+            send(true);
         }
     );
 
@@ -342,7 +139,6 @@ export function createChat({
             "error"
         );
     }
-
 
     function clearError() {
 
@@ -408,13 +204,58 @@ export function createChat({
 
 
     // ====================================
+    // 言語表示更新
+    // ====================================
+
+    function updateLanguage() {
+
+        greetingButton.textContent =
+            tr(
+                "よろしく！",
+                "Good luck!"
+            );
+
+        greetingButton.title =
+            tr(
+                "よろしく！と送信する",
+                "Send Good luck!"
+            );
+
+        greetingButton.setAttribute(
+            "aria-label",
+            greetingButton.title
+        );
+
+        $("chatInput").placeholder =
+            tr(
+                "メッセージを入力",
+                "Type a message"
+            );
+
+        $("chatSend").textContent =
+            tr(
+                "送信",
+                "Send"
+            );
+
+        $("muteButton").textContent =
+            muted
+                ? tr(
+                    "🔇 ミュート解除",
+                    "🔇 Unmute"
+                )
+                : tr(
+                    "🔊 ミュート",
+                    "🔊 Mute"
+                );
+    }
+
+
+    // ====================================
     // 送信ボタン状態更新
     // ====================================
 
     function updateSendButtons() {
-
-        const available =
-            isChatAvailable();
 
         const disabled =
             !canSend();
@@ -422,34 +263,10 @@ export function createChat({
         $("chatSend").disabled =
             disabled;
 
-        quickToggle.disabled =
-            !available;
+        greetingButton.disabled =
+            disabled;
 
-        quickButtons.forEach(button => {
-
-            button.disabled = disabled;
-        });
-
-        if (!available) {
-
-            setQuickOpen(false);
-        }
-
-        quickPanel.classList.toggle(
-            "quick-chat-busy",
-            busy
-        );
-
-        const coolingDown = Boolean(
-            lastChatTime &&
-            Date.now() - lastChatTime <
-                CHAT_COOLDOWN
-        );
-
-        quickPanel.classList.toggle(
-            "quick-chat-cooldown",
-            coolingDown
-        );
+        updateLanguage();
     }
 
 
@@ -511,7 +328,10 @@ export function createChat({
                 "muted-notice";
 
             notice.textContent =
-                "相手のチャットを非表示にしています";
+                tr(
+                    "相手のチャットを非表示にしています",
+                    "Opponent's messages are muted."
+                );
 
             container.appendChild(
                 notice
@@ -531,6 +351,8 @@ export function createChat({
             ) continue;
 
             if (
+                typeof data.text !== "string" ||
+                data.text.length > MAX_CHAT_LENGTH ||
                 containsURL(data.text)
             ) continue;
 
@@ -553,20 +375,6 @@ export function createChat({
 
                 message.classList.add(
                     "my-message"
-                );
-            }
-
-
-            // 定型文メッセージ
-
-            if (
-                QUICK_MESSAGES.includes(
-                    data.text
-                )
-            ) {
-
-                message.classList.add(
-                    "quick-chat-message"
                 );
             }
 
@@ -606,7 +414,10 @@ export function createChat({
                 profile.name +
                 (
                     data.uid === uid
-                        ? "（自分）"
+                        ? tr(
+                            "（自分）",
+                            " (You)"
+                        )
                         : ""
                 );
 
@@ -665,7 +476,9 @@ export function createChat({
 
         lastChatTime = 0;
 
-        setQuickOpen(false);
+        history = [];
+
+        $("chatMessages").innerHTML = "";
 
         const roomId = getRoomId();
 
@@ -684,21 +497,15 @@ export function createChat({
         const currentGeneration =
             generation;
 
-        history = [];
-
-        $("chatMessages").innerHTML = "";
-
         $("chatStatus").textContent =
-            "相手と自由に会話できます";
+            tr(
+                "相手と自由に会話できます",
+                "Chat with your opponent."
+            );
 
         $("chatStatus").classList.remove(
             "error"
         );
-
-
-        // 初期状態では定型文を閉じる
-
-        setQuickOpen(false);
 
         updateSendButtons();
 
@@ -740,7 +547,10 @@ export function createChat({
                 ) return;
 
                 showError(
-                    "チャット接続エラー：" +
+                    tr(
+                        "チャット接続エラー：",
+                        "Chat connection error: "
+                    ) +
                     error.message
                 );
             }
@@ -756,15 +566,12 @@ export function createChat({
 
         muted = !muted;
 
-        $("muteButton").textContent =
-            muted
-                ? "🔇 ミュート解除"
-                : "🔊 ミュート";
-
         $("muteButton").classList.toggle(
             "muted",
             muted
         );
+
+        updateLanguage();
 
         render();
     }
@@ -774,7 +581,7 @@ export function createChat({
     // チャット送信
     // ====================================
 
-    async function send(quickText = null) {
+    async function send(isGreeting = false) {
 
         const state = getState();
 
@@ -801,22 +608,12 @@ export function createChat({
 
         const input = $("chatInput");
 
-        const isQuickMessage =
-            typeof quickText === "string";
-
-
-        // 定型文以外の直接指定は禁止
-
-        if (
-            isQuickMessage &&
-            !QUICK_MESSAGES.includes(
-                quickText
-            )
-        ) return;
-
         const text =
-            isQuickMessage
-                ? quickText
+            isGreeting
+                ? tr(
+                    "よろしく！",
+                    "Good luck!"
+                )
                 : input.value.trim();
 
         if (!text) return;
@@ -824,10 +621,13 @@ export function createChat({
 
         // 文字数制限
 
-        if (text.length > 100) {
+        if (text.length > MAX_CHAT_LENGTH) {
 
             showError(
-                "100文字以内で入力してください"
+                tr(
+                    "100文字以内で入力してください",
+                    "Please enter 100 characters or fewer."
+                )
             );
 
             return;
@@ -839,15 +639,17 @@ export function createChat({
         if (containsURL(text)) {
 
             showError(
-                "URLを含むメッセージは送信できません"
+                tr(
+                    "URLを含むメッセージは送信できません",
+                    "Messages containing URLs are not allowed."
+                )
             );
 
             return;
         }
 
 
-        // 通常チャットと定型文で
-        // 共通の連投制限を使用
+        // 連投制限
 
         if (
             Date.now() - lastChatTime <
@@ -855,7 +657,10 @@ export function createChat({
         ) {
 
             showError(
-                "少し待ってから送信してください"
+                tr(
+                    "少し待ってから送信してください",
+                    "Please wait before sending another message."
+                )
             );
 
             return;
@@ -890,7 +695,7 @@ export function createChat({
             );
 
 
-            // 送信中に退出・再接続した場合は
+            // 送信中に退出した場合は
             // 新しいルームに影響させない
 
             if (
@@ -901,29 +706,20 @@ export function createChat({
             lastChatTime = Date.now();
 
 
-            // 通常チャットのみ入力欄を消去
-            // 定型文では入力途中の文章を維持
+            // よろしくボタンでは
+            // 入力途中の文章を維持する
 
             if (
-                !isQuickMessage &&
+                !isGreeting &&
                 input.value.trim() === text
             ) {
 
                 input.value = "";
             }
 
-
-            // 送信成功後に定型文を閉じる
-
-            setQuickOpen(false);
-
             clearError();
 
-
-            // 定型文送信では入力欄に
-            // フォーカスを移動しない
-
-            if (!isQuickMessage) {
+            if (!isGreeting) {
 
                 input.focus();
             }
@@ -936,7 +732,10 @@ export function createChat({
             ) return;
 
             showError(
-                "送信失敗：" +
+                tr(
+                    "送信失敗：",
+                    "Failed to send: "
+                ) +
                 error.message
             );
 
@@ -984,9 +783,6 @@ export function createChat({
 
         lastChatTime = 0;
 
-        $("muteButton").textContent =
-            "🔊 ミュート";
-
         $("muteButton").classList.remove(
             "muted"
         );
@@ -1001,15 +797,7 @@ export function createChat({
             "error"
         );
 
-
-        // 定型文パネルも初期化
-
-        setQuickOpen(false);
-
-        quickPanel.classList.remove(
-            "quick-chat-busy",
-            "quick-chat-cooldown"
-        );
+        updateLanguage();
 
         updateSendButtons();
     }
@@ -1022,7 +810,9 @@ export function createChat({
     $("muteButton").onclick =
         toggleMute;
 
-    $("chatSend").onclick = () => {
+    $("chatSend").onclick = event => {
+
+        event.preventDefault();
 
         send();
     };
@@ -1053,7 +843,7 @@ export function createChat({
     // 初期状態
     // ====================================
 
-    setQuickOpen(false);
+    updateLanguage();
 
     updateSendButtons();
 
@@ -1072,6 +862,8 @@ export function createChat({
 
         updateSendButtons,
 
+        updateLanguage,
+
         get active() {
 
             return chatRef !== null;
@@ -1080,6 +872,11 @@ export function createChat({
         get busy() {
 
             return busy;
+        },
+
+        get muted() {
+
+            return muted;
         }
     };
 }
