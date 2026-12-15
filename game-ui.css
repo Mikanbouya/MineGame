@@ -1,7 +1,7 @@
 
 /* ========================================
    MINE MIND
-   GAME UI v2
+   GAME UI v3
 ======================================== */
 
 
@@ -380,6 +380,16 @@ body:not(.title-active):has(#game:not([hidden])) {
     pointer-events: none;
 
     user-select: none;
+}
+
+
+/* =========================
+   待機表示の英語対応
+========================= */
+
+html[lang="en"] #game .buttons:has(#confirm[hidden]):has(#end[hidden]):has(#restart[hidden]):has(#nextMatch[hidden])::before {
+
+    content: "WAITING...";
 }
 
 
