@@ -2,7 +2,7 @@
 import {
     canRematch,
     remainingRematchTime
-} from "./game.js?v=4";
+} from "./game.js?v=5";
 
 // ========================================
 // 勝敗結果ダイアログ
