@@ -1,3 +1,4 @@
+
 (() => {
 
     const STORAGE_KEY = "mine-mind-profile";
@@ -6,6 +7,33 @@
         name: "PLAYER",
         skin: "pawn"
     };
+
+
+    // ========================================
+    // 共通言語管理
+    // ========================================
+
+    function getLanguage() {
+
+        return window.MineLanguage?.get?.()
+            ?? (
+                document.documentElement.lang === "ja"
+                    ? "ja"
+                    : "en"
+            );
+    }
+
+    function tr(ja, en) {
+
+        return getLanguage() === "ja"
+            ? ja
+            : en;
+    }
+
+
+    // ========================================
+    // プロフィール正規化
+    // ========================================
 
     function normalize(data) {
 
@@ -26,6 +54,11 @@
 
         };
     }
+
+
+    // ========================================
+    // プロフィール読み込み
+    // ========================================
 
     function load() {
 
@@ -48,36 +81,64 @@
 
     let selectedSkin = profile.skin;
 
+
+    // ========================================
+    // プロフィールダイアログ
+    // ========================================
+
     const dialog = document.createElement("dialog");
 
     dialog.id = "profileDialog";
 
     dialog.innerHTML = `
 
-        <h2>PROFILE</h2>
+        <h2 id="profileHeading">
+            PROFILE
+        </h2>
 
-        <p>プレイヤー名 / PLAYER NAME</p>
+        <p id="profileNameLabel">
+            ${tr(
+                "プレイヤー名",
+                "PLAYER NAME"
+            )}
+        </p>
 
         <input id="profileName"
                maxlength="16"
                autocomplete="off">
 
-        <p>キャラクター / CHARACTER</p>
+        <p id="profileCharacterLabel">
+            ${tr(
+                "キャラクター",
+                "CHARACTER"
+            )}
+        </p>
 
         <div class="skin-options"
              id="skinOptions">
         </div>
 
-        <p>RATE : UNRANKED</p>
+        <p id="profileRate">
+            ${tr(
+                "ランク：未設定",
+                "RATE : UNRANKED"
+            )}
+        </p>
 
         <button id="profileSave"
                 type="button">
-            SAVE
+            ${tr(
+                "保存",
+                "SAVE"
+            )}
         </button>
 
         <button id="profileCancel"
                 type="button">
-            CANCEL
+            ${tr(
+                "キャンセル",
+                "CANCEL"
+            )}
         </button>
 
     `;
@@ -89,6 +150,95 @@
 
     const options =
         document.getElementById("skinOptions");
+
+    const heading =
+        document.getElementById("profileHeading");
+
+    const nameLabel =
+        document.getElementById("profileNameLabel");
+
+    const characterLabel =
+        document.getElementById("profileCharacterLabel");
+
+    const rateLabel =
+        document.getElementById("profileRate");
+
+    const saveButton =
+        document.getElementById("profileSave");
+
+    const cancelButton =
+        document.getElementById("profileCancel");
+
+
+    // ========================================
+    // 言語表示更新
+    // ========================================
+
+    function updateLanguage() {
+
+        heading.textContent =
+            "PROFILE";
+
+        nameLabel.textContent = tr(
+
+            "プレイヤー名",
+
+            "PLAYER NAME"
+        );
+
+        characterLabel.textContent = tr(
+
+            "キャラクター",
+
+            "CHARACTER"
+        );
+
+        rateLabel.textContent = tr(
+
+            "ランク：未設定",
+
+            "RATE : UNRANKED"
+        );
+
+        saveButton.textContent = tr(
+
+            "保存",
+
+            "SAVE"
+        );
+
+        cancelButton.textContent = tr(
+
+            "キャンセル",
+
+            "CANCEL"
+        );
+
+        nameInput.setAttribute(
+
+            "aria-label",
+
+            tr(
+                "プレイヤー名",
+                "Player name"
+            )
+        );
+
+        options.setAttribute(
+
+            "aria-label",
+
+            tr(
+                "キャラクター選択",
+                "Character selection"
+            )
+        );
+    }
+
+
+    // ========================================
+    // キャラクター選択
+    // ========================================
 
     function renderOptions() {
 
@@ -128,11 +278,18 @@
         }
     }
 
+
+    // ========================================
+    // 設定画面を開く
+    // ========================================
+
     function open() {
 
         nameInput.value = profile.name;
 
         selectedSkin = profile.skin;
+
+        updateLanguage();
 
         renderOptions();
 
@@ -144,17 +301,23 @@
         "settingsButton"
     ).onclick = open;
 
-    document.getElementById(
-        "profileCancel"
-    ).onclick = () => {
+
+    // ========================================
+    // キャンセル
+    // ========================================
+
+    cancelButton.onclick = () => {
 
         dialog.close();
 
     };
 
-    document.getElementById(
-        "profileSave"
-    ).onclick = () => {
+
+    // ========================================
+    // プロフィール保存
+    // ========================================
+
+    saveButton.onclick = () => {
 
         profile = normalize({
 
@@ -174,7 +337,10 @@
         } catch {
 
             alert(
-                "設定をブラウザに保存できませんでした"
+                tr(
+                    "設定をブラウザに保存できませんでした",
+                    "Failed to save your settings in the browser."
+                )
             );
 
         }
@@ -192,6 +358,30 @@
 
     };
 
+
+    // ========================================
+    // 言語変更イベント
+    // ========================================
+
+    window.addEventListener(
+
+        "mine-language-change",
+
+        updateLanguage
+    );
+
+
+    // ========================================
+    // 初期言語を反映
+    // ========================================
+
+    updateLanguage();
+
+
+    // ========================================
+    // 外部公開
+    // ========================================
+
     window.MineProfile = {
 
         get() {
@@ -202,7 +392,9 @@
 
         normalize,
 
-        open
+        open,
+
+        updateLanguage
 
     };
 
