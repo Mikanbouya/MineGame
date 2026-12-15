@@ -1,3 +1,4 @@
+
 (() => {
 
     const $ = id =>
@@ -13,6 +14,27 @@
 
     const boardLayout =
         game.querySelector(".board-layout");
+
+    // =========================
+    // 共通言語管理
+    // =========================
+
+    function getLanguage() {
+
+        return window.MineLanguage?.get?.()
+            ?? (
+                document.documentElement.lang === "ja"
+                    ? "ja"
+                    : "en"
+            );
+    }
+
+    function tr(ja, en) {
+
+        return getLanguage() === "ja"
+            ? ja
+            : en;
+    }
 
     // タイトルの色
 
@@ -72,18 +94,33 @@
 
         </div>
 
-        <div id="staminaBar"
-             role="progressbar"
-             aria-label="スタミナ"
-             aria-valuemin="0"
-             aria-valuemax="5">
+        <div
+            id="staminaBar"
+            role="progressbar"
+            aria-label="${tr(
+                "スタミナ",
+                "Stamina"
+            )}"
+            aria-valuemin="0"
+            aria-valuemax="5"
+        >
         </div>
 
         <div class="stamina-costs">
 
-            <span>↑↓ 縦移動 -2</span>
+            <span id="staminaVerticalCost">
+                ${tr(
+                    "↑↓ 縦移動 -2",
+                    "↑↓ Vertical -2"
+                )}
+            </span>
 
-            <span>←→ 横移動 -1</span>
+            <span id="staminaHorizontalCost">
+                ${tr(
+                    "←→ 横移動 -1",
+                    "←→ Horizontal -1"
+                )}
+            </span>
 
         </div>
 
@@ -104,6 +141,10 @@
         $("staminaBar").appendChild(segment);
 
     }
+
+    // =========================
+    // スタミナ描画
+    // =========================
 
     function renderStamina(value) {
 
@@ -216,7 +257,11 @@
     // プロフィール
     // =========================
 
-    function createProfileCard(data, label) {
+    function createProfileCard(
+        data,
+        label,
+        waiting = false
+    ) {
 
         const profile =
             MineProfile.normalize(data);
@@ -225,6 +270,9 @@
             document.createElement("div");
 
         card.className = "profile-card";
+
+        card.dataset.waiting =
+            String(waiting);
 
         const avatar =
             document.createElement("div");
@@ -251,22 +299,42 @@
 
         name.className = "profile-name";
 
-        name.textContent = profile.name;
+        name.textContent =
+            waiting
+                ? tr(
+                    "参加待ち...",
+                    "WAITING..."
+                )
+                : profile.name;
 
         const rating =
             document.createElement("div");
 
         rating.className = "profile-rating";
 
-        rating.textContent = "UNRANKED";
+        rating.textContent = tr(
+            "ランク未設定",
+            "UNRANKED"
+        );
 
-        details.append(role, name, rating);
+        details.append(
+            role,
+            name,
+            rating
+        );
 
-        card.append(avatar, details);
+        card.append(
+            avatar,
+            details
+        );
 
         return card;
 
     }
+
+    // =========================
+    // プロフィール描画
+    // =========================
 
     function renderProfiles(me, opponent) {
 
@@ -276,7 +344,10 @@
 
             createProfileCard(
                 me || MineProfile.get(),
-                "YOU"
+                tr(
+                    "あなた",
+                    "YOU"
+                )
             )
 
         );
@@ -284,11 +355,19 @@
         profileArea.appendChild(
 
             createProfileCard(
+
                 opponent || {
                     name: "WAITING...",
                     skin: "pawn"
                 },
-                "OPPONENT"
+
+                tr(
+                    "相手",
+                    "OPPONENT"
+                ),
+
+                !opponent
+
             )
 
         );
@@ -312,6 +391,13 @@
     function renderPieces(skin = "pawn") {
 
         for (const cell of $("board").children) {
+
+            // 盤面コメント用レイヤーを除外
+
+            if (!cell.classList.contains("cell")) {
+
+                continue;
+            }
 
             const symbol =
                 cell.textContent.trim();
@@ -338,6 +424,94 @@
             }
 
         }
+    }
+
+    // =========================
+    // 言語更新
+    // =========================
+
+    function updateLanguage() {
+
+        $("staminaBar").setAttribute(
+            "aria-label",
+            tr(
+                "スタミナ",
+                "Stamina"
+            )
+        );
+
+        $("staminaVerticalCost").textContent =
+            tr(
+                "↑↓ 縦移動 -2",
+                "↑↓ Vertical -2"
+            );
+
+        $("staminaHorizontalCost").textContent =
+            tr(
+                "←→ 横移動 -1",
+                "←→ Horizontal -1"
+            );
+
+        // プロフィールを再生成せず
+        // テキストのみ変更する
+
+        const cards =
+            profileArea.querySelectorAll(
+                ".profile-card"
+            );
+
+        cards.forEach((card, index) => {
+
+            const label =
+                card.querySelector(
+                    ".profile-label"
+                );
+
+            const rating =
+                card.querySelector(
+                    ".profile-rating"
+                );
+
+            const name =
+                card.querySelector(
+                    ".profile-name"
+                );
+
+            if (label) {
+
+                label.textContent =
+                    index === 0
+                        ? tr(
+                            "あなた",
+                            "YOU"
+                        )
+                        : tr(
+                            "相手",
+                            "OPPONENT"
+                        );
+            }
+
+            if (rating) {
+
+                rating.textContent = tr(
+                    "ランク未設定",
+                    "UNRANKED"
+                );
+            }
+
+            if (
+                name &&
+                card.dataset.waiting === "true"
+            ) {
+
+                name.textContent = tr(
+                    "参加待ち...",
+                    "WAITING..."
+                );
+            }
+
+        });
+
     }
 
     // =========================
@@ -374,16 +548,39 @@
 
     }
 
+    // =========================
+    // 言語変更イベント
+    // =========================
+
+    window.addEventListener(
+
+        "mine-language-change",
+
+        updateLanguage
+    );
+
+    // =========================
+    // 外部公開
+    // =========================
+
     window.MineGameUI = {
 
         render,
 
         renderProfiles,
 
-        renderStamina
+        renderStamina,
+
+        updateLanguage
 
     };
 
+    // =========================
+    // 初期表示
+    // =========================
+
     renderStamina(5);
+
+    updateLanguage();
 
 })();
