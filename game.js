@@ -7,6 +7,7 @@ import {
 
 export const MAX_STAMINA = 5;
 export const MAX_TIMEOUTS = 2;
+export const REMATCH_TIME = 10000;
 
 
 // ========================================
@@ -50,6 +51,8 @@ export function initialState(
         mineVote: "",
         moveVote: "",
 
+        rematchDeadline: 0,
+
         departedUid: "",
         forfeitedUid: "",
 
@@ -80,6 +83,8 @@ export function startTimedPhase(s, phase) {
     s.phaseUntil = 0;
     s.deadline = createDeadline();
 
+    s.rematchDeadline = 0;
+
     return s;
 }
 
@@ -103,6 +108,110 @@ export function isExitLocked(s) {
     ) return true;
 
     return false;
+}
+
+
+// ========================================
+// 再戦受付開始
+// ========================================
+
+function startRematchWindow(s) {
+
+    if (
+        !s ||
+        s.phase !== "over" ||
+        s.departedUid ||
+        !s.mineUid ||
+        !s.moveUid
+    ) {
+
+        if (s) {
+            s.rematchDeadline = 0;
+        }
+
+        return s;
+    }
+
+    // 爆発演出終了後から10秒間
+
+    const startAt = Math.max(
+        serverNow(),
+        Number(s.phaseUntil) || 0
+    );
+
+    s.rematchDeadline =
+        startAt + REMATCH_TIME;
+
+    return s;
+}
+
+
+// ========================================
+// 再戦残り時間
+// ========================================
+
+export function remainingRematchTime(s) {
+
+    if (
+        !s ||
+        s.phase !== "over" ||
+        s.departedUid ||
+        !s.mineUid ||
+        !s.moveUid
+    ) return 0;
+
+    const deadline =
+        Number(s.rematchDeadline);
+
+    if (
+        !Number.isFinite(deadline) ||
+        deadline <= 0
+    ) return 0;
+
+    const now = serverNow();
+
+    const startAt =
+        deadline - REMATCH_TIME;
+
+    return Math.max(
+        0,
+        deadline - Math.max(now, startAt)
+    );
+}
+
+
+// ========================================
+// 再戦可能判定
+// ========================================
+
+export function canRematch(s) {
+
+    if (
+        !s ||
+        s.phase !== "over" ||
+        s.departedUid ||
+        !s.mineUid ||
+        !s.moveUid ||
+        isExitLocked(s)
+    ) return false;
+
+    const deadline =
+        Number(s.rematchDeadline);
+
+    if (
+        !Number.isFinite(deadline) ||
+        deadline <= 0
+    ) return false;
+
+    const now = serverNow();
+
+    const startAt =
+        deadline - REMATCH_TIME;
+
+    return (
+        now >= startAt &&
+        now < deadline
+    );
 }
 
 
@@ -352,6 +461,7 @@ export function finishRound(s, winner) {
     s.moveVote = "";
 
     s.deadline = 0;
+    s.rematchDeadline = 0;
 
     if (s.round === 1) {
 
@@ -379,6 +489,11 @@ export function finishRound(s, winner) {
             winner === s.mineUid
                 ? serverNow() + 3000
                 : 0;
+
+        // 最終結果が確定したら
+        // 再戦受付期限を設定する
+
+        startRematchWindow(s);
     }
 
     return s;
@@ -725,7 +840,10 @@ function finishTimeoutDefeat(s, loserUid) {
     s.mineVote = "";
     s.moveVote = "";
 
-    return s;
+    // 時間切れで終了した場合も
+    // 10秒間の再戦受付を開始する
+
+    return startRematchWindow(s);
 }
 
 
@@ -938,11 +1056,23 @@ export function voteRematch(
         isExitLocked(s)
     ) return;
 
+    // 再戦受付期限を過ぎた場合は拒否
+
+    if (!canRematch(s)) return;
+
     if (s.mineUid === uid) {
+
+        // 二重投票を防止
+
+        if (s.mineVote) return;
 
         s.mineVote = "rematch";
 
     } else if (s.moveUid === uid) {
+
+        // 二重投票を防止
+
+        if (s.moveVote) return;
 
         s.moveVote = "rematch";
 
@@ -953,8 +1083,13 @@ export function voteRematch(
 
     if (s.mineVote && s.moveVote) {
 
+        // 両者の投票が揃った時点でも
+        // 再戦受付期限を確認する
+
+        if (!canRematch(s)) return;
+
         // 新しい試合では
-        // 時間切れ回数もリセット
+        // 時間切れ回数・再戦期限もリセット
 
         return initialState(
             s.mineUid,
