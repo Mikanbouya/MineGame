@@ -1,6 +1,5 @@
-
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="en">
 
 <head>
 
@@ -12,9 +11,9 @@
     <title>MINE MIND</title>
 
     <link rel="stylesheet" href="style.css?v=9">
-    <link rel="stylesheet" href="game-ui.css?v=2">
-    <link rel="stylesheet" href="board.css?v=1">
-    <link rel="stylesheet" href="chat.css?v=3">
+    <link rel="stylesheet" href="game-ui.css?v=3">
+    <link rel="stylesheet" href="board.css?v=2">
+    <link rel="stylesheet" href="chat.css?v=4">
     <link rel="stylesheet" href="profile.css?v=2">
 
     <link rel="stylesheet" href="title.css?v=1">
@@ -73,7 +72,7 @@
         </div>
 
         <div class="titleVersion">
-            MINE MIND / 0.6.5
+            MINE MIND / 0.6.6
         </div>
 
     </div>
@@ -244,7 +243,10 @@
 
         <div id="lobby">
 
-            <h2 data-ja="フレンド対戦" data-en="PLAY WITH FRIENDS">PLAY WITH FRIENDS</h2>
+            <h2 data-ja="フレンド対戦"
+                data-en="PLAY WITH FRIENDS">
+                PLAY WITH FRIENDS
+            </h2>
 
             <button id="create">
                 ルーム作成
@@ -380,9 +382,8 @@
                     <div id="chatMessages"></div>
 
                     <!--
-                        定型文開閉ボタンと
-                        ポップアップパネルは
-                        chat.js v3で自動生成
+                        よろしくボタンは
+                        chat.js v5で自動生成
                     -->
 
                     <form id="chatForm"
@@ -413,18 +414,33 @@
 
     <!-- JavaScript -->
 
+    <!-- 共通言語管理 -->
+
     <script src="./language.js?v=1"></script>
+
+    <!-- タイトル画面 -->
+
     <script src="./title.js?v=3"></script>
 
-    <script src="./tutorial.js?v=3"></script>
+    <!-- チュートリアル -->
+
+    <script src="./tutorial.js?v=5"></script>
+
+    <!-- キャラクター -->
 
     <script src="./skins.js?v=1"></script>
 
-    <script src="./profile.js?v=1"></script>
+    <!-- プロフィール -->
 
-    <script src="./game-ui.js?v=1"></script>
+    <script src="./profile.js?v=2"></script>
 
-    <script type="module" src="./script.js?v=24"></script>
+    <!-- ゲームUI -->
+
+    <script src="./game-ui.js?v=2"></script>
+
+    <!-- ゲームメイン処理 -->
+
+    <script type="module" src="./script.js?v=32"></script>
 
 </body>
 
