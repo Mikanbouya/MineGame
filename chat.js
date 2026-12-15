@@ -16,6 +16,7 @@ import {
 
 const CHAT_COOLDOWN = 1000;
 const MAX_CHAT_LENGTH = 100;
+const MAX_HISTORY = 50;
 
 
 // ========================================
@@ -27,7 +28,9 @@ export function createChat({
     getState,
     getRoomId,
     getPlayerProfile,
-    getLanguage = () => "ja"
+    getLanguage = () => "ja",
+    onMessage = () => {},
+    onMuteChange = () => {}
 }) {
 
     const $ = id => document.getElementById(id);
@@ -42,6 +45,13 @@ export function createChat({
 
     let generation = 0;
     let cooldownTimer = null;
+
+    // 新着メッセージ管理
+
+    let initialSnapshotReceived = false;
+    let seenMessageKeys = new Set();
+
+    let latestMessageKey = "";
 
 
     // ====================================
@@ -123,6 +133,62 @@ export function createChat({
             );
 
         return /(?:https?|ftp)\s*:|www\s*\.|(?:[\p{L}\p{N}-]+\.)+(?:com|net|org|jp|io|gg|xyz|info|me|co|app|dev|tv|ly|link|site|online|click|ru|cn|uk|ai)\b/iu.test(normalized);
+    }
+
+
+    // ====================================
+    // メッセージ検証
+    // ====================================
+
+    function isValidMessage(data) {
+
+        if (
+            !data ||
+            typeof data.uid !== "string" ||
+            typeof data.text !== "string"
+        ) {
+
+            return false;
+        }
+
+        if (
+            !data.text.trim() ||
+            data.text.length > MAX_CHAT_LENGTH ||
+            containsURL(data.text)
+        ) {
+
+            return false;
+        }
+
+        const state = getState();
+
+        if (!state) {
+
+            return false;
+        }
+
+        return (
+            data.uid === state.mineUid ||
+            data.uid === state.moveUid
+        );
+    }
+
+
+    // ====================================
+    // メッセージ表示言語
+    // ====================================
+
+    function getMessageText(data) {
+
+        if (data.type === "greeting") {
+
+            return tr(
+                "よろしく！",
+                "Good luck!"
+            );
+        }
+
+        return data.text;
     }
 
 
@@ -304,6 +370,110 @@ export function createChat({
 
 
     // ====================================
+    // 新着メッセージ通知
+    // ====================================
+
+    function notifyNewMessage(key, data) {
+
+        if (!isValidMessage(data)) {
+
+            return;
+        }
+
+        const state = getState();
+
+        const uid = getUid();
+
+        if (
+            !state ||
+            !uid ||
+            state.departedUid
+        ) {
+
+            return;
+        }
+
+        // ミュート中は相手の吹き出しを出さない
+
+        if (
+            muted &&
+            data.uid !== uid
+        ) {
+
+            return;
+        }
+
+        // 前回の試合のメッセージは表示しない
+
+        if (
+            data.match !== undefined &&
+            data.match !== state.match
+        ) {
+
+            return;
+        }
+
+        // 待機中・対戦終了後などは
+        // チャット欄だけに表示する
+
+        if (
+            state.phase !== "mine" &&
+            state.phase !== "move"
+        ) {
+
+            return;
+        }
+
+        // 移動キャラクターの公開座標だけを使用
+
+        if (
+            !Number.isInteger(state.playerX) ||
+            !Number.isInteger(state.playerY) ||
+            state.playerX < 0 ||
+            state.playerX > 7 ||
+            state.playerY < 0 ||
+            state.playerY > 9
+        ) {
+
+            return;
+        }
+
+        try {
+
+            onMessage({
+
+                key,
+
+                uid: data.uid,
+
+                text: getMessageText(data),
+
+                type:
+                    data.type === "greeting"
+                        ? "greeting"
+                        : "chat",
+
+                isMine: data.uid === uid,
+
+                x: state.playerX,
+
+                y: state.playerY,
+
+                duration: 2000
+
+            });
+
+        } catch (error) {
+
+            console.error(
+                "Board comment error:",
+                error
+            );
+        }
+    }
+
+
+    // ====================================
     // チャット描画
     // ====================================
 
@@ -343,17 +513,14 @@ export function createChat({
 
         for (const data of history) {
 
-            if (!data) continue;
+            if (!isValidMessage(data)) {
+
+                continue;
+            }
 
             if (
                 muted &&
                 data.uid !== uid
-            ) continue;
-
-            if (
-                typeof data.text !== "string" ||
-                data.text.length > MAX_CHAT_LENGTH ||
-                containsURL(data.text)
             ) continue;
 
             const profile =
@@ -428,7 +595,7 @@ export function createChat({
                 "chat-text";
 
             text.textContent =
-                data.text;
+                getMessageText(data);
 
             content.appendChild(name);
 
@@ -448,6 +615,20 @@ export function createChat({
             container.scrollHeight;
 
         updateSendButtons();
+    }
+
+
+    // ====================================
+    // 新着メッセージ管理リセット
+    // ====================================
+
+    function resetMessageTracking() {
+
+        initialSnapshotReceived = false;
+
+        seenMessageKeys.clear();
+
+        latestMessageKey = "";
     }
 
 
@@ -477,6 +658,8 @@ export function createChat({
         lastChatTime = 0;
 
         history = [];
+
+        resetMessageTracking();
 
         $("chatMessages").innerHTML = "";
 
@@ -511,7 +694,7 @@ export function createChat({
 
         const chatQuery = query(
             chatRef,
-            limitToLast(50)
+            limitToLast(MAX_HISTORY)
         );
 
         unsubscribe = onValue(
@@ -524,19 +707,72 @@ export function createChat({
                     currentGeneration
                 ) return;
 
-                history = [];
+                const nextHistory = [];
+
+                const nextKeys = new Set();
+
+                const newMessages = [];
+
+                let nextLatestKey =
+                    latestMessageKey;
 
                 snapshot.forEach(child => {
 
+                    const key = child.key;
+
                     const data = child.val();
 
-                    if (data) {
+                    if (!key || !data) {
 
-                        history.push(data);
+                        return;
+                    }
+
+                    nextHistory.push(data);
+
+                    nextKeys.add(key);
+
+                    // 初回読み込みは履歴として扱う
+
+                    if (
+                        initialSnapshotReceived &&
+                        !seenMessageKeys.has(key) &&
+                        key > latestMessageKey
+                    ) {
+
+                        newMessages.push({
+
+                            key,
+
+                            data
+                        });
+                    }
+
+                    if (key > nextLatestKey) {
+
+                        nextLatestKey = key;
                     }
                 });
 
+                history = nextHistory;
+
+                seenMessageKeys = nextKeys;
+
+                latestMessageKey =
+                    nextLatestKey;
+
+                initialSnapshotReceived = true;
+
                 render();
+
+                // 新着メッセージだけ盤面に通知
+
+                for (const message of newMessages) {
+
+                    notifyNewMessage(
+                        message.key,
+                        message.data
+                    );
+                }
             },
 
             error => {
@@ -574,6 +810,20 @@ export function createChat({
         updateLanguage();
 
         render();
+
+        // script.jsへミュート状態を通知
+
+        try {
+
+            onMuteChange(muted);
+
+        } catch (error) {
+
+            console.error(
+                "Mute callback error:",
+                error
+            );
+        }
     }
 
 
@@ -690,6 +940,12 @@ export function createChat({
 
                     text,
 
+                    type: isGreeting
+                        ? "greeting"
+                        : "chat",
+
+                    match: state.match || 1,
+
                     time: serverTimestamp()
                 }
             );
@@ -776,6 +1032,8 @@ export function createChat({
         cooldownTimer = null;
 
         history = [];
+
+        resetMessageTracking();
 
         muted = false;
 
