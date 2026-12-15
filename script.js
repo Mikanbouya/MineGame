@@ -9,8 +9,8 @@ import { createMatchmaking } from "./matchmaking.js?v=2";
 import { createChat } from "./chat.js?v=5";
 import { createProfileSync } from "./profile-sync.js?v=1";
 import { createRoomManager } from "./room.js?v=2";
-import { createExitDialog } from "./exit-dialog.js?v=1";
-import { createResultDialog } from "./result-dialog.js?v=2";
+import { createExitDialog } from "./exit-dialog.js?v=2";
+import { createResultDialog } from "./result-dialog.js?v=3";
 import { createBoardComment } from "./board-comment.js?v=1";
 
 import {
@@ -35,7 +35,7 @@ import {
     createTimer,
     serverNow,
     isTimeExpired
-} from "./timer.js?v=2";
+} from "./timer.js?v=3";
 
 const $ = id => document.getElementById(id);
 
@@ -1394,12 +1394,14 @@ function renderBoard() {
                     "Opponent is moving..."
                 );
 
+        // スタミナは最大5のまま表示する
+
         $("status").textContent =
             tr(
                 "スタミナ：",
                 "Stamina: "
             ) +
-            (state.stamina / 2).toFixed(1);
+            state.stamina;
 
     } else if (state.phase === "explosion") {
 
