@@ -18,6 +18,7 @@ import {
     isExitLocked,
     currentTurn,
     canMove,
+    canEndMove,
     toggleMine,
     movePlayer,
     confirmMines,
@@ -26,7 +27,7 @@ import {
     voteRematch,
     handleTimeout,
     sameTimedPhase
-} from "./game.js?v=2";
+} from "./game.js?v=3";
 
 import {
     createTimer,
@@ -1063,7 +1064,7 @@ function renderBoard() {
 
     $("end").disabled =
         busy ||
-        !state.moved ||
+        !canEndMove(state) ||
         expired;
 
     // 最終結果の操作は
@@ -1255,7 +1256,7 @@ async function changeGame(update) {
             $("end").disabled =
                 !isMoveSide() ||
                 state.phase !== "move" ||
-                !state.moved ||
+                !canEndMove(state) ||
                 Boolean(state.departedUid) ||
                 isTimeExpired(state);
         }
@@ -1381,7 +1382,7 @@ $("end").onclick = () => {
         !isMoveSide() ||
         state.phase !== "move" ||
         state.departedUid ||
-        !state.moved ||
+        !canEndMove(state) ||
         isTimeExpired(state) ||
         isDialogOpen()
     ) return;
