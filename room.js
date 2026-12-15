@@ -10,7 +10,7 @@ import {
 
 import {
     startTimedPhase
-} from "./game.js?v=2";
+} from "./game.js?v=5";
 
 export function createRoomManager({
     getUid,
