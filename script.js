@@ -10,7 +10,7 @@ import { createChat } from "./chat.js?v=5";
 import { createProfileSync } from "./profile-sync.js?v=1";
 import { createRoomManager } from "./room.js?v=2";
 import { createExitDialog } from "./exit-dialog.js?v=1";
-import { createResultDialog } from "./result-dialog.js?v=1";
+import { createResultDialog } from "./result-dialog.js?v=2";
 import { createBoardComment } from "./board-comment.js?v=1";
 
 import {
@@ -20,6 +20,7 @@ import {
     currentTurn,
     canMove,
     canEndMove,
+    canRematch,
     toggleMine,
     movePlayer,
     confirmMines,
@@ -28,7 +29,7 @@ import {
     voteRematch,
     handleTimeout,
     sameTimedPhase
-} from "./game.js?v=3";
+} from "./game.js?v=4";
 
 import {
     createTimer,
@@ -202,8 +203,6 @@ const chat = createChat({
     getPlayerProfile: playerUid =>
         getPlayerProfile(playerUid),
 
-    // 新着チャットを盤面に表示
-
     onMessage: message => {
 
         if (
@@ -224,8 +223,6 @@ const chat = createChat({
             duration: 2000
         });
     },
-
-    // ミュート時に吹き出しを消去
 
     onMuteChange: muted => {
         if (muted) {
@@ -690,8 +687,6 @@ function distanceText(value) {
 
 function showResults() {
 
-    // 最終勝敗はダイアログだけで表示する
-
     if (
         !state ||
         state.phase !== "roundEnd" ||
@@ -794,8 +789,6 @@ function syncDialogs() {
 
     if (state.phase === "over") {
 
-        // 最終勝敗の旧表示を完全に非表示
-
         resultPanel.hidden = true;
 
         $("message").textContent = "";
@@ -808,9 +801,6 @@ function syncDialogs() {
         ) {
             exitDialog.reset();
         }
-
-        // 自分から退出した場合は
-        // タイトル画面への復帰を優先する
 
         if (state.departedUid === uid) {
 
@@ -1066,8 +1056,6 @@ function renderBoard() {
 
         $("status").textContent = "";
 
-        // 最終勝敗はダイアログだけで表示
-
         if (state.phase === "over") {
             return;
         }
@@ -1138,8 +1126,6 @@ function renderBoard() {
         showResults();
 
     } else if (state.phase === "over") {
-
-        // 最終勝敗はここで表示しない
 
         $("phase").textContent =
             exitLocked
@@ -1257,8 +1243,6 @@ function clickCell(x, y) {
         isMineSide()
     ) {
 
-        // 操作前の設置状態を記録
-
         const wasSelected =
             selectedMines.some(
                 m => m.x === x && m.y === y
@@ -1271,8 +1255,6 @@ function clickCell(x, y) {
             y
         );
 
-        // 操作後の設置状態を確認
-
         const isSelected =
             selectedMines.some(
                 m => m.x === x && m.y === y
@@ -1280,8 +1262,7 @@ function clickCell(x, y) {
 
         render();
 
-        // 実際に地雷を設置した場合のみ表示
-        // 相手の端末には送信しない
+        // 地雷設置コメントは自分の端末だけに表示
 
         if (!wasSelected && isSelected) {
 
@@ -1330,8 +1311,6 @@ $("confirm").onclick = () => {
         isDialogOpen()
     ) return;
 
-    // 連打による誤退出を防止
-
     guardExit();
 
     $("confirm").disabled = true;
@@ -1371,8 +1350,6 @@ $("end").onclick = () => {
         isDialogOpen()
     ) return;
 
-    // 連打による誤退出を防止
-
     guardExit();
 
     $("end").disabled = true;
@@ -1411,8 +1388,7 @@ function handlePhaseTimer() {
                     state.phase === "over"
                 ) {
 
-                    // 爆発演出終了後に
-                    // 大きな勝敗画面を表示
+                    // 爆発演出終了後に勝敗画面を表示
 
                     render();
 
@@ -1498,7 +1474,7 @@ function handlePhaseTimer() {
 }
 
 // ========================================
-// 再戦投票
+// 再戦投票（10秒制限）
 // ========================================
 
 async function requestRematch() {
@@ -1513,6 +1489,20 @@ async function requestRematch() {
         exitDialog.isVictoryOpen
     ) return false;
 
+    // 再戦受付時間を確認
+
+    if (!canRematch(state)) {
+
+        if (resultDialog.isOpen) {
+
+            resultDialog.setMessage(
+                "再戦の受付時間が終了しました。"
+            );
+        }
+
+        return false;
+    }
+
     const myVote =
         isMineSide()
             ? state.mineVote
@@ -1523,6 +1513,10 @@ async function requestRematch() {
     const expectedMatch = state.match;
 
     return await changeGame(s => {
+
+        // Firebase更新時にも期限を確認
+
+        if (!canRematch(s)) return;
 
         return voteRematch(
             s,
@@ -1775,8 +1769,6 @@ $("leave").onclick = async () => {
         isDialogOpen()
     ) return;
 
-    // 試合終了後はタイトルへ戻る
-
     if (state.phase === "over") {
 
         await finishMatch();
@@ -1942,12 +1934,11 @@ function render() {
 
     boardComment.render();
 
-    // プロフィール描画後に
-    // タイマーを中央へ再配置
+    // プロフィール描画後にタイマーを更新
 
     timer.render();
 
-    // よろしくボタン・通常チャットの状態同期
+    // チャット操作状態の同期
 
     chat.updateSendButtons();
 
