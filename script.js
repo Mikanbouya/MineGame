@@ -6,7 +6,7 @@ import {
 } from "./firebase.js?v=1";
 
 import { createMatchmaking } from "./matchmaking.js?v=2";
-import { createChat } from "./chat.js?v=2";
+import { createChat } from "./chat.js?v=3";
 import { createProfileSync } from "./profile-sync.js?v=1";
 import { createRoomManager } from "./room.js?v=2";
 import { createExitDialog } from "./exit-dialog.js?v=1";
