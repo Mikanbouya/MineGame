@@ -4,7 +4,6 @@ import {
     remainingRematchTime
 } from "./game.js?v=4";
 
-
 // ========================================
 // 勝敗結果ダイアログ
 // ========================================
@@ -12,7 +11,12 @@ import {
 export function createResultDialog({
     onFinish,
     onRematch,
-    onNextMatch
+    onNextMatch,
+    getLanguage = () =>
+        window.MineLanguage?.get?.() ??
+        (document.documentElement.lang === "ja"
+            ? "ja"
+            : "en")
 } = {}) {
 
     let lastResultKey = "";
@@ -26,6 +30,29 @@ export function createResultDialog({
     let currentMode = "friends";
     let rematchExpired = false;
 
+    // ====================================
+    // 共通言語管理
+    // ====================================
+
+    function tr(ja, en) {
+        return getLanguage() === "ja"
+            ? ja
+            : en;
+    }
+
+    function expiredText() {
+        return tr(
+            "再戦の受付時間が終了しました。",
+            "The rematch request has expired."
+        );
+    }
+
+    function opponentLeftText() {
+        return tr(
+            "相手が退出しました。",
+            "Your opponent has left."
+        );
+    }
 
     // ====================================
     // ダイアログ生成
@@ -35,7 +62,6 @@ export function createResultDialog({
         document.createElement("dialog");
 
     dialog.id = "matchResultDialog";
-
     dialog.className = "result-dialog";
 
     dialog.setAttribute(
@@ -140,7 +166,7 @@ export function createResultDialog({
                     type="button"
                     class="result-dialog-button"
                 >
-                    再戦
+                    ${tr("再戦", "Rematch")}
                 </button>
 
                 <button
@@ -148,7 +174,7 @@ export function createResultDialog({
                     type="button"
                     class="result-dialog-button"
                 >
-                    次の対戦
+                    ${tr("次の対戦", "Next Match")}
                 </button>
 
                 <button
@@ -160,7 +186,7 @@ export function createResultDialog({
                     "
                     autofocus
                 >
-                    マッチ終了
+                    ${tr("マッチ終了", "Finish Match")}
                 </button>
 
             </div>
@@ -177,7 +203,6 @@ export function createResultDialog({
     `;
 
     document.body.appendChild(dialog);
-
 
     // ====================================
     // 要素取得
@@ -207,6 +232,30 @@ export function createResultDialog({
     const message =
         $("resultDialogMessage");
 
+    // ====================================
+    // 固定ボタンの翻訳
+    // ====================================
+
+    function updateStaticLanguage() {
+
+        nextMatchButton.textContent = tr(
+            "次の対戦",
+            "Next Match"
+        );
+
+        finishButton.textContent = tr(
+            "マッチ終了",
+            "Finish Match"
+        );
+
+        if (!dialog.open || rematchButton.hidden) {
+
+            rematchButton.textContent = tr(
+                "再戦",
+                "Rematch"
+            );
+        }
+    }
 
     // ====================================
     // スコア表示
@@ -219,17 +268,18 @@ export function createResultDialog({
             value === null
         ) {
 
-            return "未挑戦";
+            return tr(
+                "未挑戦",
+                "Not played"
+            );
         }
 
         if (value === 9) {
-
             return "GOAL";
         }
 
         return value + " / 9";
     }
-
 
     // ====================================
     // 勝敗判定
@@ -238,7 +288,6 @@ export function createResultDialog({
     function getOutcome(state, playerUid) {
 
         if (!state.winner) {
-
             return "draw";
         }
 
@@ -246,7 +295,6 @@ export function createResultDialog({
             ? "win"
             : "lose";
     }
-
 
     // ====================================
     // 勝敗理由
@@ -257,7 +305,6 @@ export function createResultDialog({
         const outcome =
             getOutcome(state, uid);
 
-
         // 途中退出
 
         if (
@@ -266,36 +313,100 @@ export function createResultDialog({
         ) {
 
             return outcome === "win"
-                ? "相手の途中退出により、あなたの勝利です。"
-                : "途中退出により敗北しました。";
+                ? tr(
+                    "相手の途中退出により、あなたの勝利です。",
+                    "You won because your opponent left the match."
+                )
+                : tr(
+                    "途中退出により敗北しました。",
+                    "You lost because you left the match."
+                );
         }
-
 
         // 時間切れ
 
         if (state.defeatReason === "timeout") {
 
             return outcome === "win"
-                ? "相手が2回時間切れになりました。"
-                : "2回の時間切れにより敗北しました。";
+                ? tr(
+                    "相手が2回時間切れになりました。",
+                    "Your opponent timed out twice."
+                )
+                : tr(
+                    "2回の時間切れにより敗北しました。",
+                    "You lost because you timed out twice."
+                );
         }
-
 
         // 通常決着
 
         if (outcome === "win") {
 
-            return "相手より遠くまで到達しました。";
+            return tr(
+                "相手より遠くまで到達しました。",
+                "You reached farther than your opponent."
+            );
         }
 
         if (outcome === "lose") {
 
-            return "相手の到達距離があなたを上回りました。";
+            return tr(
+                "相手の到達距離があなたを上回りました。",
+                "Your opponent reached farther than you."
+            );
         }
 
-        return "両者の到達距離が同じでした。";
+        return tr(
+            "両者の到達距離が同じでした。",
+            "Both players reached the same distance."
+        );
     }
 
+    // ====================================
+    // 勝敗タイトル
+    // ====================================
+
+    function updateResultHeading(state, uid) {
+
+        const outcome =
+            getOutcome(state, uid);
+
+        dialog.dataset.result = outcome;
+
+        if (outcome === "win") {
+
+            title.textContent =
+                "VICTORY";
+
+            subtitle.textContent = tr(
+                "あなたの勝利",
+                "You Win!"
+            );
+
+        } else if (outcome === "lose") {
+
+            title.textContent =
+                "DEFEAT";
+
+            subtitle.textContent = tr(
+                "あなたの敗北",
+                "You Lose"
+            );
+
+        } else {
+
+            title.textContent =
+                "DRAW";
+
+            subtitle.textContent = tr(
+                "引き分け",
+                "It's a Draw"
+            );
+        }
+
+        reason.textContent =
+            getReason(state, uid);
+    }
 
     // ====================================
     // プレイヤー情報表示
@@ -327,7 +438,6 @@ export function createResultDialog({
             outcome.toUpperCase();
     }
 
-
     // ====================================
     // メッセージ表示
     // ====================================
@@ -335,10 +445,8 @@ export function createResultDialog({
     function setMessage(text = "") {
 
         message.textContent = text;
-
         message.hidden = !text;
     }
-
 
     // ====================================
     // 再戦投票状態
@@ -369,7 +477,6 @@ export function createResultDialog({
         };
     }
 
-
     // ====================================
     // 再戦タイマー停止
     // ====================================
@@ -384,7 +491,6 @@ export function createResultDialog({
         }
     }
 
-
     // ====================================
     // 再戦ボタン非表示
     // ====================================
@@ -392,7 +498,6 @@ export function createResultDialog({
     function hideRematchButton() {
 
         rematchButton.hidden = true;
-
         rematchButton.disabled = true;
 
         // CSSによる表示の上書きを防止
@@ -400,7 +505,6 @@ export function createResultDialog({
         rematchButton.style.display =
             "none";
     }
-
 
     // ====================================
     // 再戦ボタン表示
@@ -414,7 +518,6 @@ export function createResultDialog({
             "display"
         );
     }
-
 
     // ====================================
     // 再戦カウントダウン更新
@@ -444,7 +547,6 @@ export function createResultDialog({
         const seconds =
             Math.ceil(remaining / 1000);
 
-
         // 受付終了
 
         if (
@@ -468,14 +570,13 @@ export function createResultDialog({
                 ) {
 
                     setMessage(
-                        "再戦の受付時間が終了しました。"
+                        expiredText()
                     );
                 }
             }
 
             return;
         }
-
 
         // 再戦受付中
 
@@ -491,14 +592,18 @@ export function createResultDialog({
             processing ||
             Boolean(myVote);
 
-
         // 投票済みでも残り時間を表示
 
         rematchButton.textContent =
             myVote
-                ? `再戦待機中 (${seconds})`
-                : `再戦 (${seconds})`;
-
+                ? tr(
+                    `再戦待機中 (${seconds})`,
+                    `Waiting (${seconds})`
+                )
+                : tr(
+                    `再戦 (${seconds})`,
+                    `Rematch (${seconds})`
+                );
 
         // 残り3秒で強調表示
 
@@ -521,7 +626,6 @@ export function createResultDialog({
             );
         }
     }
-
 
     // ====================================
     // 再戦タイマー開始
@@ -559,7 +663,6 @@ export function createResultDialog({
         );
     }
 
-
     // ====================================
     // ボタンの操作状態
     // ====================================
@@ -579,7 +682,6 @@ export function createResultDialog({
             !canRematch(currentState);
     }
 
-
     // ====================================
     // 再戦状態の同期
     // ====================================
@@ -587,10 +689,10 @@ export function createResultDialog({
     function updateActions(state, uid, mode) {
 
         currentState = state;
-
         currentUid = uid;
-
         currentMode = mode;
+
+        updateStaticLanguage();
 
         const departed =
             Boolean(state.departedUid);
@@ -599,7 +701,6 @@ export function createResultDialog({
             myVote,
             enemyVote
         } = getVotes(state, uid);
-
 
         // オンライン対戦のみ次の対戦を表示
         // 途中退出時はマッチ終了だけ表示
@@ -618,7 +719,6 @@ export function createResultDialog({
         rematchButton.dataset.voted =
             String(Boolean(myVote));
 
-
         // 相手が退出した場合
 
         if (departed) {
@@ -630,12 +730,11 @@ export function createResultDialog({
             setMessage(
                 state.forfeitedUid
                     ? ""
-                    : "相手が退出しました。"
+                    : opponentLeftText()
             );
 
             return;
         }
-
 
         // 再戦受付時間終了
 
@@ -651,26 +750,31 @@ export function createResultDialog({
 
             setMessage(
                 Number(state.rematchDeadline) > 0
-                    ? "再戦の受付時間が終了しました。"
+                    ? expiredText()
                     : ""
             );
 
             return;
         }
 
-
         // 再戦投票状態の表示
 
         if (myVote) {
 
             setMessage(
-                "相手の再戦選択を待っています..."
+                tr(
+                    "相手の再戦選択を待っています...",
+                    "Waiting for your opponent to accept..."
+                )
             );
 
         } else if (enemyVote) {
 
             setMessage(
-                "相手が再戦を希望しています。"
+                tr(
+                    "相手が再戦を希望しています。",
+                    "Your opponent wants a rematch."
+                )
             );
 
         } else {
@@ -689,7 +793,6 @@ export function createResultDialog({
             startRematchTimer();
         }
     }
-
 
     // ====================================
     // 結果画面を表示
@@ -731,13 +834,17 @@ export function createResultDialog({
             state.match
         ].join(":");
 
-
         // 表示中は情報だけ更新する
 
         if (
             dialog.open &&
             currentResultKey === key
         ) {
+
+            updateResultHeading(
+                state,
+                uid
+            );
 
             renderPlayer({
                 prefix: "resultMy",
@@ -753,9 +860,6 @@ export function createResultDialog({
                 state
             });
 
-            reason.textContent =
-                getReason(state, uid);
-
             updateActions(
                 state,
                 uid,
@@ -764,7 +868,6 @@ export function createResultDialog({
 
             return true;
         }
-
 
         // 同じ試合で演出を繰り返さない
 
@@ -778,7 +881,6 @@ export function createResultDialog({
             close();
         }
 
-
         // 新しい結果画面の初期化
 
         stopRematchTimer();
@@ -786,9 +888,7 @@ export function createResultDialog({
         rematchExpired = false;
 
         currentState = state;
-
         currentUid = uid;
-
         currentMode = mode;
 
         rematchButton.style.removeProperty(
@@ -799,48 +899,10 @@ export function createResultDialog({
             "color"
         );
 
-        const outcome =
-            getOutcome(state, uid);
-
-        dialog.dataset.result =
-            outcome;
-
-
-        // 勝利
-
-        if (outcome === "win") {
-
-            title.textContent =
-                "VICTORY";
-
-            subtitle.textContent =
-                "あなたの勝利";
-
-
-        // 敗北
-
-        } else if (outcome === "lose") {
-
-            title.textContent =
-                "DEFEAT";
-
-            subtitle.textContent =
-                "あなたの敗北";
-
-
-        // 引き分け
-
-        } else {
-
-            title.textContent =
-                "DRAW";
-
-            subtitle.textContent =
-                "引き分け";
-        }
-
-        reason.textContent =
-            getReason(state, uid);
+        updateResultHeading(
+            state,
+            uid
+        );
 
         renderPlayer({
             prefix: "resultMy",
@@ -867,11 +929,9 @@ export function createResultDialog({
             dialog.showModal();
 
             currentResultKey = key;
-
             lastResultKey = key;
 
             finishButton.focus();
-
 
             // 勝敗画面表示後に
             // 再戦カウントダウンを開始
@@ -885,9 +945,7 @@ export function createResultDialog({
             stopRematchTimer();
 
             currentState = null;
-
             currentUid = "";
-
             currentMode = "friends";
 
             console.error(
@@ -898,7 +956,6 @@ export function createResultDialog({
             return false;
         }
     }
-
 
     // ====================================
     // 結果画面を閉じる
@@ -913,9 +970,7 @@ export function createResultDialog({
         currentResultKey = "";
 
         currentState = null;
-
         currentUid = "";
-
         currentMode = "friends";
 
         rematchExpired = false;
@@ -928,8 +983,10 @@ export function createResultDialog({
         rematchButton.dataset.voted =
             "false";
 
-        rematchButton.textContent =
-            "再戦";
+        rematchButton.textContent = tr(
+            "再戦",
+            "Rematch"
+        );
 
         rematchButton.style.removeProperty(
             "border-color"
@@ -944,8 +1001,9 @@ export function createResultDialog({
         setProcessing(false);
 
         setMessage("");
-    }
 
+        updateStaticLanguage();
+    }
 
     // ====================================
     // ボタン処理
@@ -975,7 +1033,6 @@ export function createResultDialog({
             const success =
                 await action();
 
-
             // 処理中にルームが変わった場合
 
             if (
@@ -999,20 +1056,23 @@ export function createResultDialog({
                     ) {
 
                         setMessage(
-                            "相手が退出しました。"
+                            opponentLeftText()
                         );
 
                     } else {
 
                         setMessage(
-                            "再戦の受付時間が終了しました。"
+                            expiredText()
                         );
                     }
 
                 } else {
 
                     setMessage(
-                        "処理できませんでした。もう一度お試しください。"
+                        tr(
+                            "処理できませんでした。もう一度お試しください。",
+                            "Unable to complete the action. Please try again."
+                        )
                     );
                 }
 
@@ -1032,7 +1092,10 @@ export function createResultDialog({
 
                 setMessage(
                     error?.message ||
-                    "通信エラーが発生しました。"
+                    tr(
+                        "通信エラーが発生しました。",
+                        "A connection error occurred."
+                    )
                 );
             }
 
@@ -1049,7 +1112,6 @@ export function createResultDialog({
         }
     }
 
-
     // ====================================
     // マッチ終了
     // ====================================
@@ -1064,7 +1126,6 @@ export function createResultDialog({
             );
         }
     );
-
 
     // ====================================
     // 再戦
@@ -1084,7 +1145,6 @@ export function createResultDialog({
                 return;
             }
 
-
             // クリック時にも期限を確認
 
             if (!canRematch(currentState)) {
@@ -1101,7 +1161,6 @@ export function createResultDialog({
         }
     );
 
-
     // ====================================
     // 次の対戦
     // ====================================
@@ -1117,7 +1176,6 @@ export function createResultDialog({
         }
     );
 
-
     // ====================================
     // ESCキーによる閉鎖を禁止
     // ====================================
@@ -1129,7 +1187,6 @@ export function createResultDialog({
             event.preventDefault();
         }
     );
-
 
     // ====================================
     // タブ復帰時の時間同期
@@ -1157,6 +1214,53 @@ export function createResultDialog({
         }
     );
 
+    // ====================================
+    // 言語変更時の更新
+    // ====================================
+
+    function updateLanguage() {
+
+        updateStaticLanguage();
+
+        if (
+            !dialog.open ||
+            !currentState ||
+            !currentUid
+        ) {
+
+            return;
+        }
+
+        updateResultHeading(
+            currentState,
+            currentUid
+        );
+
+        const opponentUid =
+            currentState.mineUid === currentUid
+                ? currentState.moveUid
+                : currentState.mineUid;
+
+        const results =
+            currentState.results || {};
+
+        $("resultMyScore").textContent =
+            formatScore(results[currentUid]);
+
+        $("resultEnemyScore").textContent =
+            formatScore(results[opponentUid]);
+
+        updateActions(
+            currentState,
+            currentUid,
+            currentMode
+        );
+    }
+
+    window.addEventListener(
+        "mine-language-change",
+        updateLanguage
+    );
 
     // ====================================
     // ゲーム状態との同期
@@ -1188,7 +1292,6 @@ export function createResultDialog({
         show(options);
     }
 
-
     // ====================================
     // 初期化
     // ====================================
@@ -1200,6 +1303,7 @@ export function createResultDialog({
         lastResultKey = "";
     }
 
+    updateStaticLanguage();
 
     // ====================================
     // 外部公開
@@ -1216,6 +1320,8 @@ export function createResultDialog({
         syncState,
 
         setMessage,
+
+        updateLanguage,
 
         get isOpen() {
 
