@@ -6,7 +6,7 @@ import {
 } from "./firebase.js?v=1";
 
 import { createMatchmaking } from "./matchmaking.js?v=2";
-import { createChat } from "./chat.js?v=4";
+import { createChat } from "./chat.js?v=5";
 import { createProfileSync } from "./profile-sync.js?v=1";
 import { createRoomManager } from "./room.js?v=2";
 import { createExitDialog } from "./exit-dialog.js?v=1";
@@ -51,52 +51,39 @@ let lastWarningKey = "";
 let exitBlockedUntil = 0;
 let exitGuardTimer = null;
 
-
 // ========================================
 // 盤面コメント
 // ========================================
 
 const boardComment = createBoardComment();
 
-
 // ========================================
 // 誤退出防止
 // ========================================
 
 function guardExit() {
-
     exitBlockedUntil = performance.now() + 1200;
-
     $("leave").disabled = true;
-
     clearTimeout(exitGuardTimer);
 
     exitGuardTimer = setTimeout(() => {
-
         if (state) {
-
             $("leave").disabled =
                 isExitLocked(state) ||
                 exitGuardActive();
         }
-
     }, 1250);
 }
 
 function exitGuardActive() {
-
     return performance.now() < exitBlockedUntil;
 }
 
 function resetExitGuard() {
-
     clearTimeout(exitGuardTimer);
-
     exitGuardTimer = null;
-
     exitBlockedUntil = 0;
 }
-
 
 // ========================================
 // ダイアログ
@@ -105,29 +92,21 @@ function resetExitGuard() {
 const exitDialog = createExitDialog();
 
 const resultDialog = createResultDialog({
-
     onFinish: finishMatch,
-
     onRematch: requestRematch,
-
     onNextMatch: startNextMatch
 });
-
 
 // ========================================
 // ルーム管理
 // ========================================
 
 const room = createRoomManager({
-
     getUid: () => uid,
-
     initialState,
-
     isExitLocked,
 
     onState: next => {
-
         if (
             state &&
             state.phase !== next.phase &&
@@ -142,7 +121,6 @@ const room = createRoomManager({
                 )
             )
         ) {
-
             guardExit();
         }
 
@@ -154,42 +132,33 @@ const room = createRoomManager({
             state.phase !== next.phase ||
             state.mineUid !== next.mineUid
         ) {
-
             selectedMines = [];
-
             boardComment.clear();
         }
 
         if (next.departedUid) {
-
             boardComment.clear();
         }
 
         state = next;
 
         render();
-
         handlePhaseTimer();
-
         checkTimeoutWarning();
 
         if (!chat.active) {
-
             chat.start();
         }
     },
 
     onError: message => {
-
         $("message").textContent = message;
 
         if (resultDialog.isOpen) {
-
             resultDialog.setMessage(message);
         }
     }
 });
-
 
 // ========================================
 // プロフィール同期
@@ -203,25 +172,20 @@ const {
 } = createProfileSync({
 
     getUid: () => uid,
-
     getState: () => state,
 
     onUpdate: () => {
-
         render();
 
         if (chat.active) {
-
             chat.render();
         }
     },
 
     onError: message => {
-
         $("titleMessage").textContent = message;
     }
 });
-
 
 // ========================================
 // チャット連携
@@ -236,9 +200,39 @@ const chat = createChat({
     getRoomId: () => room.id,
 
     getPlayerProfile: playerUid =>
-        getPlayerProfile(playerUid)
-});
+        getPlayerProfile(playerUid),
 
+    // 新着チャットを盤面に表示
+
+    onMessage: message => {
+
+        if (
+            !state ||
+            state.departedUid
+        ) return;
+
+        if (
+            state.phase !== "mine" &&
+            state.phase !== "move"
+        ) return;
+
+        boardComment.show({
+            x: message.x,
+            y: message.y,
+            text: message.text,
+            type: "chat",
+            duration: 2000
+        });
+    },
+
+    // ミュート時に吹き出しを消去
+
+    onMuteChange: muted => {
+        if (muted) {
+            boardComment.clear();
+        }
+    }
+});
 
 // ========================================
 // タイマー連携
@@ -247,20 +241,16 @@ const chat = createChat({
 const timer = createTimer({
 
     getState: () => state,
-
     getUid: () => uid,
 
     onTimeout: processTimeout,
 
     onError: message => {
-
         if (state) {
-
             $("message").textContent = message;
         }
     }
 });
-
 
 // ========================================
 // 時間切れ処理
@@ -341,7 +331,6 @@ async function processTimeout(expected) {
     );
 }
 
-
 // ========================================
 // TIMEOUT警告
 // ========================================
@@ -413,14 +402,10 @@ timeoutWarning.innerHTML = `
 
 document.body.appendChild(timeoutWarning);
 
-
 function hideTimeoutWarning() {
-
     clearTimeout(warningTimer);
-
     timeoutWarning.hidden = true;
 }
-
 
 function checkTimeoutWarning() {
 
@@ -429,9 +414,7 @@ function checkTimeoutWarning() {
         state.departedUid ||
         state.phase === "over"
     ) {
-
         hideTimeoutWarning();
-
         return;
     }
 
@@ -467,7 +450,6 @@ function checkTimeoutWarning() {
     );
 }
 
-
 // ========================================
 // Firebase接続
 // ========================================
@@ -502,7 +484,6 @@ try {
         error.message;
 }
 
-
 // ========================================
 // オンライン対戦
 // ========================================
@@ -516,7 +497,6 @@ $("playOnline").onclick = () => {
     matchmaking.start();
 };
 
-
 async function startOnlineRoom(assignment) {
 
     await room.startOnline(assignment);
@@ -527,7 +507,6 @@ async function startOnlineRoom(assignment) {
 
     startRoom();
 }
-
 
 // ========================================
 // フレンドルーム作成
@@ -555,7 +534,6 @@ $("create").onclick = async () => {
         busy = false;
     }
 };
-
 
 // ========================================
 // フレンドルーム参加
@@ -599,7 +577,6 @@ $("join").onclick = async () => {
     }
 };
 
-
 // ========================================
 // 対戦開始
 // ========================================
@@ -633,7 +610,6 @@ function startRoom() {
     timer.start();
 }
 
-
 // ========================================
 // ルーム情報表示
 // ========================================
@@ -656,22 +632,17 @@ function updateRoomInfo() {
             : "";
 }
 
-
 // ========================================
 // プレイヤー判定
 // ========================================
 
 function isMineSide() {
-
     return state && state.mineUid === uid;
 }
 
-
 function isMoveSide() {
-
     return state && state.moveUid === uid;
 }
-
 
 function opponentUid() {
 
@@ -681,7 +652,6 @@ function opponentUid() {
         ? state.moveUid
         : state.mineUid;
 }
-
 
 // ========================================
 // 第1ラウンド結果表示
@@ -704,14 +674,12 @@ resultPanel.style.cssText = `
 
 $("message").before(resultPanel);
 
-
 function distanceText(value) {
 
     if (
         value === undefined ||
         value === null
     ) {
-
         return "未挑戦";
     }
 
@@ -719,7 +687,6 @@ function distanceText(value) {
 
     return value + " / 9";
 }
-
 
 function showResults() {
 
@@ -730,9 +697,7 @@ function showResults() {
         state.phase !== "roundEnd" ||
         state.departedUid
     ) {
-
         resultPanel.hidden = true;
-
         return;
     }
 
@@ -765,26 +730,18 @@ function showResults() {
     `;
 
     const players = [
-
         {
             uid: uid,
-
             name: getPlayerProfile(uid).name,
-
             value: results[uid],
-
             color: "#edc15f"
         },
-
         {
             uid: opponentUid(),
-
             name: getPlayerProfile(
                 opponentUid()
             ).name,
-
             value: results[opponentUid()],
-
             color: "#8ed6ff"
         }
     ];
@@ -819,7 +776,6 @@ function showResults() {
         `;
 
         box.appendChild(name);
-
         box.appendChild(score);
 
         scores.appendChild(box);
@@ -827,7 +783,6 @@ function showResults() {
 
     resultPanel.appendChild(scores);
 }
-
 
 // ========================================
 // 勝敗ダイアログとの同期
@@ -851,7 +806,6 @@ function syncDialogs() {
             exitDialog.isConfirmOpen ||
             exitDialog.isVictoryOpen
         ) {
-
             exitDialog.reset();
         }
 
@@ -899,7 +853,6 @@ function syncDialogs() {
         room.id
     );
 }
-
 
 // ========================================
 // 盤面描画
@@ -961,12 +914,10 @@ function renderBoard() {
                 );
 
             if (y === 0) {
-
                 cell.classList.add("start");
             }
 
             if (y === 9) {
-
                 cell.classList.add("goal");
             }
 
@@ -994,7 +945,6 @@ function renderBoard() {
                 actualMine &&
                 state.phase === "explosion"
             ) {
-
                 cell.classList.add("explosion");
 
                 cell.textContent = "💥";
@@ -1059,7 +1009,6 @@ function renderBoard() {
         }
     }
 
-
     // ====================================
     // 操作ボタン
     // ====================================
@@ -1106,7 +1055,6 @@ function renderBoard() {
     $("nextMatch").disabled =
         exitLocked;
 
-
     // ====================================
     // 相手の退出
     // ====================================
@@ -1121,7 +1069,6 @@ function renderBoard() {
         // 最終勝敗はダイアログだけで表示
 
         if (state.phase === "over") {
-
             return;
         }
 
@@ -1132,7 +1079,6 @@ function renderBoard() {
 
         return;
     }
-
 
     // ====================================
     // 状態表示
@@ -1213,7 +1159,6 @@ function renderBoard() {
     }
 }
 
-
 // ========================================
 // Firebase更新
 // ========================================
@@ -1280,7 +1225,6 @@ async function changeGame(update) {
     }
 }
 
-
 // ========================================
 // ダイアログ表示中の操作制限
 // ========================================
@@ -1293,7 +1237,6 @@ function isDialogOpen() {
         resultDialog.isOpen
     );
 }
-
 
 // ========================================
 // マスクリック
@@ -1370,7 +1313,6 @@ function clickCell(x, y) {
     }
 }
 
-
 // ========================================
 // 地雷設置完了
 // ========================================
@@ -1412,7 +1354,6 @@ $("confirm").onclick = () => {
     });
 };
 
-
 // ========================================
 // 手動ターン終了
 // ========================================
@@ -1448,7 +1389,6 @@ $("end").onclick = () => {
         );
     });
 };
-
 
 // ========================================
 // 自動フェーズ進行
@@ -1557,7 +1497,6 @@ function handlePhaseTimer() {
     }, delay);
 }
 
-
 // ========================================
 // 再戦投票
 // ========================================
@@ -1594,14 +1533,12 @@ async function requestRematch() {
     });
 }
 
-
 $("restart").onclick = () => {
 
     if (isDialogOpen()) return;
 
     requestRematch();
 };
-
 
 // ========================================
 // ルーム情報リセット
@@ -1684,7 +1621,6 @@ function resetRoom() {
     }
 }
 
-
 // ========================================
 // マッチ終了
 // ========================================
@@ -1742,7 +1678,6 @@ async function finishMatch() {
         busy = false;
     }
 }
-
 
 // ========================================
 // 次の相手と対戦
@@ -1818,14 +1753,12 @@ async function startNextMatch() {
     }
 }
 
-
 $("nextMatch").onclick = () => {
 
     if (isDialogOpen()) return;
 
     startNextMatch();
 };
-
 
 // ========================================
 // 退出
@@ -1865,7 +1798,6 @@ $("leave").onclick = async () => {
         state.phase !== "waiting" &&
         !state.departedUid;
 
-
     // 試合途中の場合のみ退出確認
 
     if (inProgress) {
@@ -1875,7 +1807,6 @@ $("leave").onclick = async () => {
 
         if (!confirmed) return;
     }
-
 
     // 確認中に状態が変わっていないか確認
 
@@ -1891,7 +1822,6 @@ $("leave").onclick = async () => {
         exitDialog.isVictoryOpen ||
         resultDialog.isOpen
     ) return;
-
 
     const stillInProgress =
         state.phase !== "over" &&
@@ -1933,7 +1863,6 @@ $("leave").onclick = async () => {
         busy = false;
     }
 };
-
 
 // ========================================
 // 新UI描画
@@ -1993,7 +1922,6 @@ function updateModernUI() {
             : "あなたは移動側";
 }
 
-
 // ========================================
 // 描画処理の統合
 // ========================================
@@ -2028,7 +1956,6 @@ function render() {
     syncDialogs();
 }
 
-
 // ========================================
 // プロフィール変更イベント
 // ========================================
@@ -2059,7 +1986,6 @@ window.addEventListener(
         }
     }
 );
-
 
 // ========================================
 // Firebase接続後の初回保存
