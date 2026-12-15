@@ -6,11 +6,12 @@ import {
 } from "./firebase.js?v=1";
 
 import { createMatchmaking } from "./matchmaking.js?v=2";
-import { createChat } from "./chat.js?v=3";
+import { createChat } from "./chat.js?v=4";
 import { createProfileSync } from "./profile-sync.js?v=1";
 import { createRoomManager } from "./room.js?v=2";
 import { createExitDialog } from "./exit-dialog.js?v=1";
 import { createResultDialog } from "./result-dialog.js?v=1";
+import { createBoardComment } from "./board-comment.js?v=1";
 
 import {
     MAX_STAMINA,
@@ -49,6 +50,13 @@ let lastWarningKey = "";
 
 let exitBlockedUntil = 0;
 let exitGuardTimer = null;
+
+
+// ========================================
+// 盤面コメント
+// ========================================
+
+const boardComment = createBoardComment();
 
 
 // ========================================
@@ -148,6 +156,13 @@ const room = createRoomManager({
         ) {
 
             selectedMines = [];
+
+            boardComment.clear();
+        }
+
+        if (next.departedUid) {
+
+            boardComment.clear();
         }
 
         state = next;
@@ -592,6 +607,8 @@ $("join").onclick = async () => {
 function startRoom() {
 
     resetExitGuard();
+
+    boardComment.clear();
 
     $("lobby").hidden = true;
     $("game").hidden = false;
@@ -1297,6 +1314,13 @@ function clickCell(x, y) {
         isMineSide()
     ) {
 
+        // 操作前の設置状態を記録
+
+        const wasSelected =
+            selectedMines.some(
+                m => m.x === x && m.y === y
+            );
+
         selectedMines = toggleMine(
             state,
             selectedMines,
@@ -1304,7 +1328,26 @@ function clickCell(x, y) {
             y
         );
 
+        // 操作後の設置状態を確認
+
+        const isSelected =
+            selectedMines.some(
+                m => m.x === x && m.y === y
+            );
+
         render();
+
+        // 実際に地雷を設置した場合のみ表示
+        // 相手の端末には送信しない
+
+        if (!wasSelected && isSelected) {
+
+            boardComment.showMine(x, y);
+
+        } else if (wasSelected && !isSelected) {
+
+            boardComment.showMineRemoved(x, y);
+        }
 
     } else if (
         state.phase === "move" &&
@@ -1567,6 +1610,8 @@ $("restart").onclick = () => {
 function resetRoom() {
 
     resetExitGuard();
+
+    boardComment.clear();
 
     timer.stop();
 
@@ -1965,12 +2010,16 @@ function render() {
 
     updateRoomInfo();
 
+    // 盤面再描画後にコメントを復元
+
+    boardComment.render();
+
     // プロフィール描画後に
     // タイマーを中央へ再配置
 
     timer.render();
 
-    // 定型文・通常チャットの状態同期
+    // よろしくボタン・通常チャットの状態同期
 
     chat.updateSendButtons();
 
