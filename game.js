@@ -3,7 +3,7 @@ import {
     serverNow,
     createDeadline,
     isTimeExpired
-} from "./timer.js?v=2";
+} from "./timer.js?v=3";
 
 export const MAX_STAMINA = 5;
 export const MAX_TIMEOUTS = 2;
