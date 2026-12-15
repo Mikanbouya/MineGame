@@ -77,6 +77,14 @@ export function isTimeExpired(state) {
 export function createTimer({
   getState,
   getUid,
+  getLanguage = () => {
+    return window.MineLanguage?.get?.()
+      ?? (
+        document.documentElement.lang === "ja"
+          ? "ja"
+          : "en"
+      );
+  },
   onTimeout,
   onError
 }) {
@@ -88,6 +96,19 @@ export function createTimer({
   let lastSeconds = null;
   let lastTurnKey = "";
   let lastOwner = "";
+  let lastLanguage = "";
+
+
+  // ====================================
+  // 共通言語管理
+  // ====================================
+
+  function tr(ja, en) {
+
+    return getLanguage() === "ja"
+      ? ja
+      : en;
+  }
 
 
   // ====================================
@@ -159,7 +180,10 @@ export function createTimer({
       id="timerTurnDescription"
       class="timer-turn-description"
     >
-      あなたのターン
+      ${tr(
+        "あなたのターン",
+        "Your turn"
+      )}
     </div>
 
     <div
@@ -192,6 +216,10 @@ export function createTimer({
 
   const phaseLabel = element.querySelector(
     "#timerPhaseLabel"
+  );
+
+  const secondsLabel = element.querySelector(
+    ".timer-label"
   );
 
 
@@ -388,38 +416,56 @@ export function createTimer({
       turnLabel.textContent =
         "YOUR TURN";
 
-      turnDescription.textContent =
-        "あなたのターン";
+      turnDescription.textContent = tr(
+        "あなたのターン",
+        "Your turn"
+      );
 
     } else if (opponentActive) {
 
       turnLabel.textContent =
         "OPPONENT TURN";
 
-      turnDescription.textContent =
-        "相手のターン";
+      turnDescription.textContent = tr(
+        "相手のターン",
+        "Opponent's turn"
+      );
 
     } else {
 
       turnLabel.textContent =
         "TURN TIMER";
 
-      turnDescription.textContent =
-        "制限時間";
+      turnDescription.textContent = tr(
+        "制限時間",
+        "Time limit"
+      );
     }
+
+
+    // 秒数ラベル
+
+    secondsLabel.textContent = tr(
+      "秒",
+      "SECONDS"
+    );
 
 
     // 地雷設置・移動フェーズ
 
     if (state.phase === "mine") {
 
-      phaseLabel.textContent =
-        "地雷設置";
+      phaseLabel.textContent = tr(
+        "地雷設置",
+        "PLACE MINES"
+      );
 
     } else if (state.phase === "move") {
 
-      phaseLabel.textContent =
-        "移動";
+      phaseLabel.textContent = tr(
+        "移動",
+        "MOVEMENT"
+      );
 
     } else {
 
@@ -561,14 +607,28 @@ export function createTimer({
 
       element.dataset.owner = "";
 
+      delete element.dataset.seconds;
+
+      element.removeAttribute("aria-label");
+
       clearProfileHighlights();
 
       lastSeconds = null;
       lastTurnKey = "";
       lastOwner = "";
+      lastLanguage = "";
 
       return;
     }
+
+
+    // 現在の言語
+
+    const language =
+      getLanguage();
+
+    const languageChanged =
+      language !== lastLanguage;
 
 
     // 現在の操作プレイヤー
@@ -658,24 +718,43 @@ export function createTimer({
     if (
       newTurn ||
       ownerChanged ||
+      languageChanged ||
       element.dataset.seconds !== String(seconds)
     ) {
 
       const ownerText =
         owner === "self"
-          ? "あなたのターン"
+          ? tr(
+              "あなたのターン",
+              "Your turn"
+            )
           : owner === "opponent"
-            ? "相手のターン"
-            : "制限時間";
+            ? tr(
+                "相手のターン",
+                "Opponent's turn"
+              )
+            : tr(
+                "制限時間",
+                "Time limit"
+              );
 
       element.setAttribute(
         "aria-label",
-        `${ownerText}、残り${seconds}秒`
+        tr(
+          `${ownerText}、残り${seconds}秒`,
+          `${ownerText}, ${seconds} ${
+            seconds === 1
+              ? "second"
+              : "seconds"
+          } remaining`
+        )
       );
 
       element.dataset.seconds =
         String(seconds);
     }
+
+    lastLanguage = language;
 
 
     // 残り10秒：警告
@@ -800,12 +879,15 @@ export function createTimer({
     lastSeconds = null;
     lastTurnKey = "";
     lastOwner = "";
+    lastLanguage = "";
 
     element.hidden = true;
 
     element.dataset.owner = "";
 
     delete element.dataset.seconds;
+
+    element.removeAttribute("aria-label");
 
     element.classList.remove(
       "timer-warning",
