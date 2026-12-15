@@ -10,7 +10,7 @@ import { createChat } from "./chat.js?v=5";
 import { createProfileSync } from "./profile-sync.js?v=2";
 import { createRoomManager } from "./room.js?v=4";
 import { createExitDialog } from "./exit-dialog.js?v=2";
-import { createResultDialog } from "./result-dialog.js?v=3";
+import { createResultDialog } from "./result-dialog.js?v=4";
 import { createBoardComment } from "./board-comment.js?v=1";
 
 import {
