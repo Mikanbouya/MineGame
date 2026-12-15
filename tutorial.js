@@ -104,7 +104,7 @@
                         "移動側は毎ターン5のスタミナを持ちます。\n" +
                         "縦移動は2、横移動は1を消費します。\n" +
                         "後退はできますが、斜め移動はできません。\n" +
-                        "そのターンの開始地点には戻れません。"
+                        "ターン開始地点で移動を終了することはできません。"
                 },
 
                 {
@@ -216,7 +216,7 @@
                         "The Runner starts each turn with 5 stamina.\n" +
                         "Vertical movement costs 2. Horizontal movement costs 1.\n" +
                         "Moving backward is allowed, but diagonal movement is not.\n" +
-                        "You cannot return to the tile where your turn started."
+                        "You cannot end your turn on the tile where your turn started."
                 },
 
                 {
