@@ -1,3 +1,4 @@
+
 import {
     ref,
     runTransaction
@@ -6,9 +7,18 @@ import {
 export function createMatchmaking({
     db,
     uid,
-    onMatched
+    onMatched,
+    getLanguage = () =>
+        window.MineLanguage?.get?.()
+        ?? (
+            document.documentElement.lang === "ja"
+                ? "ja"
+                : "en"
+        )
 }) {
+
     const $ = id => document.getElementById(id);
+
     const queueRef = ref(db, "matchmaking");
 
     const LEASE_TIME = 15000;
@@ -27,17 +37,57 @@ export function createMatchmaking({
     let lastOpponent = "";
     let searchId = "";
 
+    // =========================
+    // 共通言語管理
+    // =========================
+
+    let statusJa = "";
+    let statusEn = "";
+
     function japanese() {
-        return $("languageButton")
-            .textContent.trim() === "JP / EN";
+
+        return getLanguage() === "ja";
+    }
+
+    function tr(ja, en) {
+
+        return japanese() ? ja : en;
     }
 
     function setStatus(ja, en) {
+
+        statusJa = ja;
+
+        statusEn = en;
+
         $("matchmakingStatus").textContent =
-            japanese() ? ja : en;
+            tr(statusJa, statusEn);
     }
 
+    function updateLanguage() {
+
+        $("matchmakingHeading").textContent =
+            tr(
+                "オンライン対戦",
+                "PLAY ONLINE"
+            );
+
+        $("matchmakingCancel").textContent =
+            tr(
+                "キャンセル",
+                "CANCEL"
+            );
+
+        $("matchmakingStatus").textContent =
+            tr(statusJa, statusEn);
+    }
+
+    // =========================
+    // 検索時間
+    // =========================
+
     function updateClock() {
+
         const seconds = Math.floor(
             (Date.now() - startedAt) / 1000
         );
@@ -51,27 +101,44 @@ export function createMatchmaking({
     }
 
     function stopTimers() {
+
         clearInterval(clockTimer);
+
         clearTimeout(pollTimer);
 
         clockTimer = null;
+
         pollTimer = null;
     }
 
+    // =========================
+    // 検索画面を閉じる
+    // =========================
+
     function closeScreen() {
+
         searching = false;
+
         stopTimers();
+
         $("matchmakingScreen").hidden = true;
     }
 
+    // =========================
+    // 期限切れデータの削除
+    // =========================
+
     function cleanQueue(queue, now) {
+
         queue.waiting ||= {};
+
         queue.assignments ||= {};
 
         for (const [id, player] of
             Object.entries(queue.waiting)) {
 
             if (!player || player.expiresAt <= now) {
+
                 delete queue.waiting[id];
             }
         }
@@ -80,6 +147,7 @@ export function createMatchmaking({
             Object.entries(queue.assignments)) {
 
             if (!assignment || assignment.expiresAt <= now) {
+
                 delete queue.assignments[id];
             }
         }
@@ -87,10 +155,16 @@ export function createMatchmaking({
         return queue;
     }
 
+    // =========================
+    // マッチング成立
+    // =========================
+
     async function acceptMatch(assignment) {
+
         if (!searching) return;
 
         searching = false;
+
         stopTimers();
 
         $("matchmakingCancel").disabled = true;
@@ -106,11 +180,15 @@ export function createMatchmaking({
                 : assignment.mineUid;
 
         try {
+
             await onMatched(assignment);
 
             await runTransaction(
+
                 queueRef,
+
                 queue => {
+
                     if (!queue) return;
 
                     const current =
@@ -120,17 +198,21 @@ export function createMatchmaking({
                         current?.roomId ===
                         assignment.roomId
                     ) {
+
                         delete queue.assignments[uid];
                     }
 
                     return queue;
                 },
+
                 { applyLocally: false }
+
             ).catch(console.error);
 
             closeScreen();
 
         } catch (error) {
+
             setStatus(
                 "対戦開始に失敗しました",
                 "FAILED TO START MATCH"
@@ -142,7 +224,12 @@ export function createMatchmaking({
         }
     }
 
+    // =========================
+    // 対戦相手の検索
+    // =========================
+
     async function poll() {
+
         if (
             !searching ||
             processing ||
@@ -157,13 +244,17 @@ export function createMatchmaking({
             "online_" + crypto.randomUUID();
 
         const randomRole = Math.random() < 0.5;
+
         const currentSearchId = searchId;
 
         try {
+
             const result = await runTransaction(
+
                 queueRef,
 
                 current => {
+
                     const queue = cleanQueue(
                         current || {},
                         now
@@ -173,11 +264,14 @@ export function createMatchmaking({
                         queue.assignments[uid];
 
                     if (existing) {
+
                         return queue;
                     }
 
                     queue.waiting[uid] = {
+
                         uid,
+
                         searchId: currentSearchId,
 
                         joinedAt:
@@ -237,6 +331,7 @@ export function createMatchmaking({
                         preferred[0] || fallback[0];
 
                     if (!opponent) {
+
                         return queue;
                     }
 
@@ -249,8 +344,11 @@ export function createMatchmaking({
                         : uid;
 
                     const assignment = {
+
                         roomId,
+
                         mineUid,
+
                         moveUid,
 
                         expiresAt:
@@ -258,16 +356,21 @@ export function createMatchmaking({
                     };
 
                     queue.assignments[uid] = {
+
                         ...assignment,
+
                         searchId: currentSearchId
                     };
 
                     queue.assignments[opponent.uid] = {
+
                         ...assignment,
+
                         searchId: opponent.searchId
                     };
 
                     delete queue.waiting[uid];
+
                     delete queue.waiting[opponent.uid];
 
                     return queue;
@@ -284,7 +387,9 @@ export function createMatchmaking({
                 assignment &&
                 assignment.searchId === currentSearchId
             ) {
+
                 await acceptMatch(assignment);
+
                 return;
             }
 
@@ -307,13 +412,20 @@ export function createMatchmaking({
             processing = false;
 
             if (searching && !cancelling) {
+
                 pollTimer = setTimeout(
+
                     poll,
+
                     POLL_INTERVAL
                 );
             }
         }
     }
+
+    // =========================
+    // 検索開始
+    // =========================
 
     async function start({
         excludeOpponent = ""
@@ -322,41 +434,39 @@ export function createMatchmaking({
         if (searching || processing) return;
 
         searching = true;
+
         cancelling = false;
 
         searchId = crypto.randomUUID();
+
         lastOpponent = excludeOpponent;
 
         startedAt = Date.now();
 
         $("matchmakingScreen").hidden = false;
+
         $("matchmakingCancel").disabled = false;
-
-        $("matchmakingHeading").textContent =
-            japanese()
-                ? "オンライン対戦"
-                : "PLAY ONLINE";
-
-        $("matchmakingCancel").textContent =
-            japanese()
-                ? "キャンセル"
-                : "CANCEL";
 
         setStatus(
             "対戦相手を検索中...",
             "SEARCHING FOR OPPONENT..."
         );
 
+        updateLanguage();
+
         updateClock();
 
         clockTimer = setInterval(
+
             updateClock,
+
             1000
         );
 
         try {
 
             await runTransaction(
+
                 queueRef,
 
                 current => {
@@ -367,6 +477,7 @@ export function createMatchmaking({
                     );
 
                     delete queue.waiting[uid];
+
                     delete queue.assignments[uid];
 
                     return queue;
@@ -376,6 +487,7 @@ export function createMatchmaking({
             );
 
             if (searching && !cancelling) {
+
                 poll();
             }
 
@@ -389,13 +501,20 @@ export function createMatchmaking({
             console.error(error);
 
             if (searching && !cancelling) {
+
                 pollTimer = setTimeout(
+
                     poll,
+
                     POLL_INTERVAL
                 );
             }
         }
     }
+
+    // =========================
+    // 検索キャンセル
+    // =========================
 
     async function cancel() {
 
@@ -410,6 +529,7 @@ export function createMatchmaking({
         try {
 
             const result = await runTransaction(
+
                 queueRef,
 
                 queue => {
@@ -424,6 +544,7 @@ export function createMatchmaking({
                         assignment.searchId === searchId &&
                         searching
                     ) {
+
                         return queue;
                     }
 
@@ -431,6 +552,7 @@ export function createMatchmaking({
                         queue.waiting?.[uid]?.searchId
                         === searchId
                     ) {
+
                         delete queue.waiting[uid];
                     }
 
@@ -438,6 +560,7 @@ export function createMatchmaking({
                         queue.assignments?.[uid]?.searchId
                         === searchId
                     ) {
+
                         delete queue.assignments[uid];
                     }
 
@@ -456,7 +579,9 @@ export function createMatchmaking({
                 assignment.searchId === searchId &&
                 searching
             ) {
+
                 await acceptMatch(assignment);
+
                 return;
             }
 
@@ -478,19 +603,57 @@ export function createMatchmaking({
             cancelling = false;
 
             if (searching && !processing) {
+
                 clearTimeout(pollTimer);
+
                 pollTimer = setTimeout(
+
                     poll,
+
                     POLL_INTERVAL
                 );
             }
         }
     }
 
+    // =========================
+    // キャンセルボタン
+    // =========================
+
     $("matchmakingCancel").onclick = cancel;
 
+    // =========================
+    // 言語変更イベント
+    // =========================
+
+    window.addEventListener(
+
+        "mine-language-change",
+
+        updateLanguage
+    );
+
+    // =========================
+    // 初期言語を反映
+    // =========================
+
+    setStatus(
+        "対戦相手を検索中...",
+        "SEARCHING FOR OPPONENT..."
+    );
+
+    updateLanguage();
+
+    // =========================
+    // 外部公開
+    // =========================
+
     return {
+
         start,
-        cancel
+
+        cancel,
+
+        updateLanguage
     };
 }
