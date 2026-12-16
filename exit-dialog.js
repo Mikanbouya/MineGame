@@ -1,9 +1,10 @@
-
 /* =========================
-   退出ダイアログ管理
+   exit-dialog.js v3
+   降参ダイアログ管理
 ========================= */
 
 export function createExitDialog({
+
     getLanguage = () =>
         window.MineLanguage?.get?.() ??
         (
@@ -11,6 +12,7 @@ export function createExitDialog({
                 ? "ja"
                 : "en"
         )
+
 } = {}) {
 
     let pendingResolve = null;
@@ -24,14 +26,18 @@ export function createExitDialog({
 
     function tr(ja, en) {
 
-        return getLanguage() === "ja"
+        const language =
+            window.MineLanguage?.get?.()
+            ?? getLanguage();
+
+        return language === "ja"
             ? ja
             : en;
     }
 
 
     /* =========================
-       退出確認画面
+       降参確認画面
     ========================= */
 
     const confirmDialog =
@@ -58,8 +64,8 @@ export function createExitDialog({
             class="exit-dialog-title"
         >
             ${tr(
-                "対戦から退出しますか？",
-                "Leave the match?"
+                "降参しますか？",
+                "Surrender?"
             )}
         </h2>
 
@@ -68,8 +74,8 @@ export function createExitDialog({
             class="exit-dialog-description"
         >
             ${tr(
-                "途中退出は敗北として扱われます。",
-                "Leaving the match early will count as a defeat."
+                "降参すると、この対戦は敗北となります。",
+                "Surrendering will count as a defeat."
             )}
         </p>
 
@@ -97,8 +103,8 @@ export function createExitDialog({
                 "
             >
                 ${tr(
-                    "退出する",
-                    "Leave Match"
+                    "降参する",
+                    "Surrender"
                 )}
             </button>
 
@@ -112,7 +118,7 @@ export function createExitDialog({
 
 
     /* =========================
-       相手の途中退出・勝利通知
+       相手の降参・勝利通知
     ========================= */
 
     const victoryDialog =
@@ -140,8 +146,8 @@ export function createExitDialog({
             class="exit-dialog-title"
         >
             ${tr(
-                "相手が退出しました",
-                "Opponent Left"
+                "相手が降参しました",
+                "Opponent Surrendered"
             )}
         </h2>
 
@@ -150,8 +156,8 @@ export function createExitDialog({
             class="exit-dialog-description"
         >
             ${tr(
-                "相手の途中退出により、あなたの勝利です。",
-                "You won because your opponent left the match."
+                "相手の降参により、あなたの勝利です。",
+                "Your opponent surrendered. You win!"
             )}
         </p>
 
@@ -233,16 +239,16 @@ export function createExitDialog({
 
         confirmTitle.textContent = tr(
 
-            "対戦から退出しますか？",
+            "降参しますか？",
 
-            "Leave the match?"
+            "Surrender?"
         );
 
         confirmDescription.textContent = tr(
 
-            "途中退出は敗北として扱われます。",
+            "降参すると、この対戦は敗北となります。",
 
-            "Leaving the match early will count as a defeat."
+            "Surrendering will count as a defeat."
         );
 
         cancelButton.textContent = tr(
@@ -254,23 +260,23 @@ export function createExitDialog({
 
         confirmButton.textContent = tr(
 
-            "退出する",
+            "降参する",
 
-            "Leave Match"
+            "Surrender"
         );
 
         victoryTitle.textContent = tr(
 
-            "相手が退出しました",
+            "相手が降参しました",
 
-            "Opponent Left"
+            "Opponent Surrendered"
         );
 
         victoryDescription.textContent = tr(
 
-            "相手の途中退出により、あなたの勝利です。",
+            "相手の降参により、あなたの勝利です。",
 
-            "You won because your opponent left the match."
+            "Your opponent surrendered. You win!"
         );
 
         finishButton.textContent = tr(
@@ -283,7 +289,7 @@ export function createExitDialog({
 
 
     /* =========================
-       退出確認を終了
+       降参確認を終了
     ========================= */
 
     function resolveConfirm(result) {
@@ -305,7 +311,9 @@ export function createExitDialog({
 
 
     /* =========================
-       退出確認を表示
+       降参確認を表示
+
+       既存の関数名を維持
     ========================= */
 
     function confirmExit() {
@@ -336,7 +344,7 @@ export function createExitDialog({
                 pendingResolve = null;
 
                 console.error(
-                    "Exit dialog error:",
+                    "Surrender dialog error:",
                     error
                 );
 
@@ -351,7 +359,9 @@ export function createExitDialog({
     ========================= */
 
     cancelButton.addEventListener(
+
         "click",
+
         () => {
 
             resolveConfirm(false);
@@ -360,11 +370,13 @@ export function createExitDialog({
 
 
     /* =========================
-       退出する
+       降参する
     ========================= */
 
     confirmButton.addEventListener(
+
         "click",
+
         () => {
 
             resolveConfirm(true);
@@ -377,7 +389,9 @@ export function createExitDialog({
     ========================= */
 
     confirmDialog.addEventListener(
+
         "cancel",
+
         event => {
 
             event.preventDefault();
@@ -392,7 +406,9 @@ export function createExitDialog({
     ========================= */
 
     confirmDialog.addEventListener(
+
         "close",
+
         () => {
 
             if (
@@ -412,7 +428,7 @@ export function createExitDialog({
 
 
     /* =========================
-       退出確認を強制終了
+       降参確認を強制終了
     ========================= */
 
     function closeConfirm() {
@@ -423,6 +439,8 @@ export function createExitDialog({
 
     /* =========================
        勝利通知を表示
+
+       既存の関数名を維持
     ========================= */
 
     function showOpponentLeft(key) {
@@ -441,7 +459,7 @@ export function createExitDialog({
             return false;
         }
 
-        // 退出確認中に相手が退出した場合
+        // 降参確認中に相手が降参した場合
         // 確認画面を先に閉じる
 
         closeConfirm();
@@ -488,7 +506,9 @@ export function createExitDialog({
     ========================= */
 
     finishButton.addEventListener(
+
         "click",
+
         () => {
 
             closeVictory();
@@ -501,7 +521,9 @@ export function createExitDialog({
     ========================= */
 
     victoryDialog.addEventListener(
+
         "cancel",
+
         event => {
 
             event.preventDefault();
@@ -527,11 +549,15 @@ export function createExitDialog({
         }
 
         const matchEnded =
+
             state.phase === "over" ||
+
             state.phase === "waiting" ||
+
             Boolean(state.departedUid);
 
-        // 確認画面を開いている間に
+
+        // 降参確認を開いている間に
         // 試合が終了した場合は自動で閉じる
 
         if (matchEnded) {
@@ -554,7 +580,8 @@ export function createExitDialog({
 
             state.phase === "over";
 
-        // 相手の途中退出で勝利した場合のみ
+
+        // 相手の降参で勝利した場合のみ
         // 勝利通知を表示する
 
         if (opponentForfeited) {
