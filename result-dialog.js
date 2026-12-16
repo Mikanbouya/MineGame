@@ -2,7 +2,7 @@
 import {
     canRematch,
     remainingRematchTime
-} from "./game.js?v=5";
+} from "./game.js?v=6";
 
 // ========================================
 // 勝敗結果ダイアログ
@@ -314,12 +314,12 @@ export function createResultDialog({
 
             return outcome === "win"
                 ? tr(
-                    "相手の途中退出により、あなたの勝利です。",
-                    "You won because your opponent left the match."
+                    "相手の降参により、あなたの勝利です。",
+                    "Your opponent surrendered. You win!"
                 )
                 : tr(
-                    "途中退出により敗北しました。",
-                    "You lost because you left the match."
+                    "降参により敗北しました。",
+                    "You lost because you surrendered."
                 );
         }
 
