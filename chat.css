@@ -1,7 +1,6 @@
-
 /* ========================================
    MINE MIND
-   CHAT UI v4
+   CHAT UI v5
 ======================================== */
 
 
@@ -59,7 +58,14 @@
     font-size: 11px;
     padding: 6px 8px;
     margin: 0;
+
+    flex-shrink: 0;
+
     white-space: nowrap;
+
+    cursor: pointer;
+
+    touch-action: manipulation;
 }
 
 #muteButton.muted {
@@ -87,6 +93,7 @@
     min-width: 0;
 
     overflow-y: auto;
+    overflow-x: hidden;
 
     overscroll-behavior: contain;
 
@@ -220,7 +227,7 @@
 
     align-items: stretch;
 
-    gap: 5px;
+    gap: 6px;
 
     margin-top: 8px;
 
@@ -234,11 +241,11 @@
 }
 
 #chatInput {
-    flex: 1;
+    flex: 1 1 0;
 
     min-width: 0;
 
-    width: 100%;
+    width: 0;
 
     height: 36px;
 
@@ -255,22 +262,32 @@
     padding: 8px;
 }
 
+#chatInput::placeholder {
+    color: #938892;
+
+    opacity: 1;
+}
+
 #chatSend {
-    flex-shrink: 0;
+    flex: 0 0 auto;
 
     height: 36px;
 
-    min-width: 0;
+    min-width: 54px;
+
+    width: auto;
 
     margin: 0;
 
-    padding: 6px 10px;
+    padding: 6px 12px;
 
     font-size: 12px;
 
     white-space: nowrap;
 
     box-sizing: border-box;
+
+    cursor: pointer;
 
     touch-action: manipulation;
 }
@@ -282,85 +299,11 @@
 }
 
 
-/* ========================================
-   よろしくボタン
-======================================== */
-
-#chatForm #greetingButton {
-    display: flex;
-
-    align-items: center;
-    justify-content: center;
-
-    flex: 0 0 auto;
-
-    width: auto;
-    min-width: 0;
-
-    height: 36px;
-
-    margin: 0;
-    padding: 0 8px;
-
-    box-sizing: border-box;
-
-    background: #302a34;
-
-    border: 1px solid #62565f;
-
-    border-radius: 3px;
-
-    color: #e8dedf;
-
-    font-size: 11px;
-
-    font-weight: bold;
-
-    line-height: 1.2;
-
-    white-space: nowrap;
-
-    cursor: pointer;
-
-    user-select: none;
-
-    touch-action: manipulation;
-
-    transition:
-        background-color 150ms ease,
-        border-color 150ms ease,
-        color 150ms ease;
-}
-
-#chatForm #greetingButton:disabled {
-    opacity: 0.4;
-
-    cursor: not-allowed;
-}
-
-#chatForm #greetingButton:active:not(:disabled) {
-    background: #625139;
-
-    border-color: #edc878;
-
-    color: #f0d59e;
-}
-
-
 /* =========================
    ホバー
 ========================= */
 
 @media (hover: hover) {
-
-    #chatForm #greetingButton:hover:not(:disabled) {
-
-        background: #51432e;
-
-        border-color: #c3a56d;
-
-        color: #f0d59e;
-    }
 
     #chatSend:hover:not(:disabled) {
 
@@ -373,12 +316,8 @@
    キーボード操作
 ========================= */
 
-#greetingButton:focus-visible,
-
 #chatSend:focus-visible,
-
 #chatInput:focus-visible,
-
 #muteButton:focus-visible {
 
     outline: 2px solid #edc878;
@@ -436,15 +375,6 @@
 
         padding: 6px 12px;
     }
-
-    #chatForm #greetingButton {
-
-        height: 38px !important;
-
-        padding: 0 8px;
-
-        font-size: 11px;
-    }
 }
 
 
@@ -459,14 +389,9 @@
         gap: 4px;
     }
 
-    #chatForm #greetingButton {
-
-        padding: 0 5px !important;
-
-        font-size: 10px !important;
-    }
-
     #chatSend {
+
+        min-width: 46px;
 
         padding: 6px 8px;
     }
@@ -474,6 +399,18 @@
     #chatInput {
 
         padding: 6px;
+    }
+
+    #chatPanel h2 {
+
+        font-size: 12px;
+    }
+
+    #muteButton {
+
+        font-size: 10px;
+
+        padding: 5px 6px;
     }
 }
 
@@ -484,7 +421,9 @@
 
 @media (prefers-reduced-motion: reduce) {
 
-    #chatForm #greetingButton {
+    #chatSend,
+    #chatInput,
+    #muteButton {
 
         transition: none;
     }
