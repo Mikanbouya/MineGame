@@ -1,7 +1,6 @@
-
 /* ========================================
    MINE MIND
-   TURN TIMER v2
+   TURN TIMER v3
 ======================================== */
 
 
@@ -14,10 +13,11 @@
 
   grid-template-columns:
     minmax(0, 1fr)
-    116px
+    156px
     minmax(0, 1fr) !important;
 
   align-items: center;
+
   gap: 12px !important;
 }
 
@@ -59,9 +59,9 @@
   background-color: #30271e;
 
   box-shadow:
-    0 0 0 1px rgba(237, 200, 120, 0.45),
-    0 0 18px rgba(237, 200, 120, 0.18),
-    inset 0 0 18px rgba(237, 200, 120, 0.05);
+    0 0 0 1px rgba(237, 200, 120, 0.55),
+    0 0 20px rgba(237, 200, 120, 0.22),
+    inset 0 0 18px rgba(237, 200, 120, 0.08);
 }
 
 
@@ -88,7 +88,7 @@
 #matchProfiles
 .profile-card.profile-turn-inactive {
 
-  opacity: 0.55;
+  opacity: 0.65;
 
   box-shadow: none;
 }
@@ -105,12 +105,18 @@
   --timer-track: #40383e;
   --timer-size: 88px;
 
+  --timer-owner-bg: #242027;
+  --timer-owner-border: #62565b;
+  --timer-owner-glow: rgba(232, 220, 194, 0.15);
+
   grid-column: 2;
   grid-row: 1;
 
   position: relative;
 
-  width: 116px;
+  width: 100%;
+  max-width: 156px;
+
   height: auto;
 
   min-width: 0;
@@ -145,6 +151,10 @@
   --timer-color: #edc878;
   --timer-owner-color: #edc878;
   --timer-track: #51432e;
+
+  --timer-owner-bg: #30271e;
+  --timer-owner-border: #ad8b4f;
+  --timer-owner-glow: rgba(237, 200, 120, 0.4);
 }
 
 #turnTimer.timer-self .timer-face {
@@ -165,6 +175,10 @@
   --timer-color: #83b5ed;
   --timer-owner-color: #83b5ed;
   --timer-track: #30435a;
+
+  --timer-owner-bg: #202b39;
+  --timer-owner-border: #557ba5;
+  --timer-owner-glow: rgba(131, 181, 237, 0.35);
 }
 
 #turnTimer.timer-opponent .timer-face {
@@ -187,11 +201,22 @@
   align-items: center;
   justify-content: center;
 
-  gap: 5px;
+  gap: 6px;
 
   width: 100%;
 
-  min-height: 16px;
+  min-width: 0;
+  min-height: 32px;
+
+  padding: 6px 5px;
+
+  box-sizing: border-box;
+
+  background: var(--timer-owner-bg);
+
+  border: 1px solid var(--timer-owner-border);
+
+  border-radius: 4px;
 
   color: var(--timer-owner-color);
 
@@ -199,30 +224,85 @@
     Arial,
     sans-serif;
 
-  transition: color 200ms ease;
+  transition:
+    color 200ms ease,
+    background-color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
 }
 
 #timerTurnLabel {
 
-  font-size: 10px;
+  min-width: 0;
+
+  font-size: 15px;
+
   font-weight: 800;
 
-  letter-spacing: 0.7px;
+  letter-spacing: 0.5px;
 
-  line-height: 1.3;
+  line-height: 1.25;
 
-  white-space: nowrap;
+  white-space: normal;
+
+  overflow-wrap: anywhere;
 
   text-align: center;
 }
 
 
-/* 操作中インジケーター */
+/* 自分のターンを強調 */
+
+#turnTimer.timer-self .timer-turn-heading {
+
+  box-shadow:
+    0 0 12px var(--timer-owner-glow);
+}
+
+#turnTimer.timer-self #timerTurnLabel {
+
+  text-shadow:
+    0 0 8px rgba(237, 200, 120, 0.35);
+}
+
+
+/* 相手のターン */
+
+#turnTimer.timer-opponent #timerTurnLabel {
+
+  font-size: 13px;
+
+  letter-spacing: 0.2px;
+}
+
+
+/* 日本語表示 */
+
+html[lang="ja"] #timerTurnLabel {
+
+  font-size: 15px;
+
+  letter-spacing: 0;
+}
+
+html[lang="ja"]
+#turnTimer.timer-opponent
+#timerTurnLabel {
+
+  font-size: 15px;
+
+  letter-spacing: 0;
+}
+
+
+/* ========================================
+   操作中インジケーター
+======================================== */
 
 .timer-turn-indicator {
 
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
 
   flex-shrink: 0;
 
@@ -232,6 +312,10 @@
 
   box-shadow:
     0 0 8px var(--timer-owner-color);
+}
+
+#turnTimer.timer-self
+.timer-turn-indicator {
 
   animation:
     timerIndicatorPulse 1.6s ease-in-out infinite;
@@ -241,10 +325,12 @@
 
   0%,
   100% {
+
     opacity: 1;
   }
 
   50% {
+
     opacity: 0.45;
   }
 }
@@ -256,18 +342,37 @@
 
 .timer-turn-description {
 
+  width: 100%;
+
+  min-width: 0;
+
+  min-height: 2.8em;
+
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
   color: var(--timer-owner-color);
 
   font-size: 11px;
+
   font-weight: 700;
 
   line-height: 1.4;
 
-  white-space: nowrap;
+  white-space: normal;
+
+  overflow-wrap: anywhere;
 
   text-align: center;
 
   transition: color 200ms ease;
+}
+
+.timer-turn-description:empty {
+
+  display: none;
 }
 
 
@@ -277,18 +382,46 @@
 
 .timer-phase-label {
 
+  max-width: 100%;
+
   min-height: 13px;
 
-  color: #aaa1a5;
+  color: #bfb5b8;
 
   font-size: 10px;
-  font-weight: 500;
 
-  letter-spacing: 1px;
+  font-weight: 700;
+
+  letter-spacing: 0.7px;
 
   line-height: 1.3;
 
   text-align: center;
+
+  overflow-wrap: anywhere;
+}
+
+.timer-phase-label:empty {
+
+  display: none;
+}
+
+
+/* 地雷設置 */
+
+#turnTimer[data-phase="mine"]
+.timer-phase-label {
+
+  color: #e49ba1;
+}
+
+
+/* 移動 */
+
+#turnTimer[data-phase="move"]
+.timer-phase-label {
+
+  color: #a8d9b7;
 }
 
 
@@ -336,6 +469,7 @@
   fill: none;
 
   stroke: var(--timer-track);
+
   stroke-width: 5;
 
   transition: stroke 200ms ease;
@@ -346,11 +480,13 @@
   fill: none;
 
   stroke: var(--timer-color);
+
   stroke-width: 5;
 
   stroke-linecap: round;
 
   transform: rotate(-90deg);
+
   transform-origin: 50% 50%;
 
   transition:
@@ -400,6 +536,7 @@
     serif;
 
   font-size: 40px;
+
   font-weight: 700;
 
   font-variant-numeric: tabular-nums;
@@ -453,10 +590,12 @@
 @keyframes timerDigitIn {
 
   from {
+
     transform: translateY(-100%);
   }
 
   to {
+
     transform: translateY(0);
   }
 }
@@ -464,10 +603,12 @@
 @keyframes timerDigitOut {
 
   from {
+
     transform: translateY(0);
   }
 
   to {
+
     transform: translateY(100%);
   }
 }
@@ -481,20 +622,26 @@
 
   margin-top: 2px;
 
-  color: #aaa1a5;
+  color: #bfb5b8;
 
   font-family:
     Arial,
     sans-serif;
 
-  font-size: 7px;
+  font-size: 8px;
+
   font-weight: 700;
 
-  letter-spacing: 1.6px;
+  letter-spacing: 1.4px;
 
   line-height: 1;
 
   text-align: center;
+}
+
+html[lang="ja"] .timer-label {
+
+  letter-spacing: 0;
 }
 
 
@@ -506,33 +653,66 @@
 .timer-turn-heading {
 
   animation:
-    timerTurnChange 450ms ease-out both;
+    timerTurnChange 650ms ease-out both;
 }
 
 #turnTimer.timer-turn-changed
 .timer-turn-description {
 
   animation:
-    timerTurnChange 450ms ease-out both;
+    timerDescriptionChange 450ms ease-out both;
 }
+
+
+/* ターン見出しの発光 */
 
 @keyframes timerTurnChange {
 
   0% {
 
-    opacity: 0.35;
+    opacity: 0.65;
 
-    transform: translateY(-4px);
+    transform: scale(0.96);
+
+    box-shadow:
+      0 0 0 transparent;
   }
 
-  60% {
+  35% {
 
     opacity: 1;
 
-    transform: translateY(1px);
+    transform: scale(1.035);
+
+    box-shadow:
+      0 0 20px var(--timer-owner-glow),
+      inset 0 0 12px var(--timer-owner-glow);
   }
 
   100% {
+
+    opacity: 1;
+
+    transform: scale(1);
+
+    box-shadow:
+      0 0 10px var(--timer-owner-glow);
+  }
+}
+
+
+/* 操作説明の切り替え */
+
+@keyframes timerDescriptionChange {
+
+  from {
+
+    opacity: 0.4;
+
+    transform: translateY(-3px);
+  }
+
+  to {
 
     opacity: 1;
 
@@ -613,7 +793,7 @@
 
     grid-template-columns:
       minmax(0, 1fr)
-      104px
+      132px
       minmax(0, 1fr) !important;
 
     gap: 8px !important;
@@ -621,26 +801,46 @@
 
   #turnTimer {
 
-    --timer-size: 72px;
+    --timer-size: 76px;
 
-    width: 104px;
+    max-width: 132px;
 
     gap: 4px;
   }
 
   #timerValue {
 
-    height: 35px;
+    height: 36px;
 
-    font-size: 32px;
-    line-height: 35px;
+    font-size: 33px;
+
+    line-height: 36px;
   }
 
+  .timer-turn-heading {
+
+    min-height: 29px;
+
+    padding: 5px 4px;
+  }
+
+  #timerTurnLabel,
+
+  html[lang="ja"] #timerTurnLabel,
+
+  html[lang="ja"]
+  #turnTimer.timer-opponent
   #timerTurnLabel {
 
-    font-size: 9px;
+    font-size: 13px;
 
-    letter-spacing: 0.3px;
+    letter-spacing: 0;
+  }
+
+  #turnTimer.timer-opponent
+  #timerTurnLabel {
+
+    font-size: 11px;
   }
 
   .timer-turn-description {
@@ -655,9 +855,9 @@
 
   .timer-label {
 
-    font-size: 6px;
+    font-size: 7px;
 
-    letter-spacing: 1.2px;
+    letter-spacing: 1px;
   }
 }
 
@@ -672,7 +872,7 @@
 
     grid-template-columns:
       minmax(0, 1fr)
-      92px
+      108px
       minmax(0, 1fr) !important;
 
     gap: 6px !important;
@@ -682,7 +882,7 @@
 
     --timer-size: 64px;
 
-    width: 92px;
+    max-width: 108px;
 
     gap: 3px;
   }
@@ -692,25 +892,119 @@
     height: 30px;
 
     font-size: 28px;
+
     line-height: 30px;
-  }
-
-  #timerTurnLabel {
-
-    font-size: 8px;
-
-    letter-spacing: 0;
   }
 
   .timer-turn-heading {
 
     gap: 3px;
+
+    min-height: 28px;
+
+    padding: 4px 3px;
+  }
+
+  #timerTurnLabel,
+
+  html[lang="ja"] #timerTurnLabel,
+
+  html[lang="ja"]
+  #turnTimer.timer-opponent
+  #timerTurnLabel {
+
+    font-size: 11px;
+
+    letter-spacing: 0;
+  }
+
+  #turnTimer.timer-opponent
+  #timerTurnLabel {
+
+    font-size: 10px;
   }
 
   .timer-turn-indicator {
 
-    width: 4px;
-    height: 4px;
+    width: 5px;
+    height: 5px;
+  }
+
+  .timer-turn-description {
+
+    font-size: 10px;
+
+    line-height: 1.35;
+  }
+
+  .timer-phase-label {
+
+    font-size: 9px;
+
+    letter-spacing: 0;
+  }
+
+  .timer-label {
+
+    font-size: 6px;
+
+    letter-spacing: 0.8px;
+  }
+}
+
+
+/* ========================================
+   RESPONSIVE : SMALL MOBILE
+======================================== */
+
+@media (max-width: 380px) {
+
+  #matchProfiles.has-turn-timer {
+
+    grid-template-columns:
+      minmax(0, 1fr)
+      96px
+      minmax(0, 1fr) !important;
+
+    gap: 4px !important;
+  }
+
+  #turnTimer {
+
+    --timer-size: 60px;
+
+    max-width: 96px;
+  }
+
+  #timerValue {
+
+    height: 28px;
+
+    font-size: 26px;
+
+    line-height: 28px;
+  }
+
+  .timer-turn-heading {
+
+    padding: 4px 2px;
+  }
+
+  #timerTurnLabel,
+
+  html[lang="ja"] #timerTurnLabel,
+
+  html[lang="ja"]
+  #turnTimer.timer-opponent
+  #timerTurnLabel {
+
+    font-size: 10px;
+  }
+
+  #turnTimer.timer-opponent
+  #timerTurnLabel {
+
+    font-size: 9px;
   }
 
   .timer-turn-description {
@@ -722,12 +1016,52 @@
 
     font-size: 8px;
   }
+}
+
+
+/* ========================================
+   RESPONSIVE : LOW HEIGHT
+======================================== */
+
+@media (min-width: 751px)
+and (max-height: 700px) {
+
+  #turnTimer {
+
+    --timer-size: 66px;
+
+    gap: 3px;
+  }
+
+  #timerValue {
+
+    height: 31px;
+
+    font-size: 29px;
+
+    line-height: 31px;
+  }
+
+  .timer-turn-heading {
+
+    min-height: 26px;
+
+    padding: 4px;
+  }
+
+  .timer-turn-description {
+
+    font-size: 10px;
+  }
+
+  .timer-phase-label {
+
+    font-size: 9px;
+  }
 
   .timer-label {
 
-    font-size: 5px;
-
-    letter-spacing: 1px;
+    font-size: 7px;
   }
 }
 
@@ -738,15 +1072,10 @@
 
 @media (prefers-reduced-motion: reduce) {
 
-  #turnTimer.timer-shake .timer-face {
+  #turnTimer.timer-shake .timer-face,
 
-    animation: none;
-  }
-
-  .timer-turn-indicator {
-
-    animation: none;
-  }
+  #turnTimer.timer-self
+  .timer-turn-indicator,
 
   #turnTimer.timer-turn-changed
   .timer-turn-heading,
@@ -763,11 +1092,12 @@
     animation-duration: 1ms;
   }
 
-  .timer-progress {
-
-    transition: none;
-  }
-
+  .timer-progress,
+  .timer-track,
+  .timer-face,
+  .timer-turn-heading,
+  .timer-turn-description,
+  #timerValue,
   #matchProfiles .profile-card {
 
     transition: none;
