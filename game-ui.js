@@ -1,3 +1,7 @@
+/* ========================================
+   MINE MIND
+   game-ui.js v3
+======================================== */
 
 (() => {
 
@@ -14,6 +18,7 @@
 
     const boardLayout =
         game.querySelector(".board-layout");
+
 
     // =========================
     // 共通言語管理
@@ -36,11 +41,15 @@
             : en;
     }
 
+
+    // =========================
     // タイトルの色
+    // =========================
 
     $("mainContent")
         .querySelector("h1")
         .innerHTML = "MINE <span>MIND</span>";
+
 
     // =========================
     // 対戦ヘッダー
@@ -71,6 +80,7 @@
 
     header.appendChild(profileArea);
 
+
     // =========================
     // スタミナ
     // =========================
@@ -84,8 +94,11 @@
 
         <div class="stamina-header">
 
-            <span class="stamina-title">
-                STAMINA
+            <span
+                id="staminaTitle"
+                class="stamina-title"
+            >
+                ${tr("スタミナ", "STAMINA")}
             </span>
 
             <span id="staminaValue">
@@ -139,8 +152,8 @@
             "stamina-segment";
 
         $("staminaBar").appendChild(segment);
-
     }
+
 
     // =========================
     // スタミナ描画
@@ -172,7 +185,6 @@
             $("staminaBar").removeAttribute(
                 "aria-valuenow"
             );
-
         }
 
         const segments =
@@ -194,9 +206,9 @@
                 "low",
                 stamina <= 1
             );
-
         }
     }
+
 
     // =========================
     // フェーズ表示
@@ -214,6 +226,7 @@
 
     header.after(phaseArea);
 
+
     // =========================
     // 盤面のサイズ固定
     // =========================
@@ -226,6 +239,54 @@
     boardLayout.before(boardFit);
 
     boardFit.appendChild(boardLayout);
+
+
+    // =========================
+    // 対戦操作ボタン
+    // =========================
+
+    const buttons =
+        game.querySelector(".buttons");
+
+    const leaveButton =
+        $("leave");
+
+    if (buttons) {
+
+        buttons.classList.add(
+            "game-action-buttons"
+        );
+
+        // 地雷設置・移動完了ボタンを
+        // 盤面の直下に配置する
+
+        boardFit.after(buttons);
+    }
+
+
+    // =========================
+    // 降参ボタン専用エリア
+    // =========================
+
+    const surrenderArea =
+        document.createElement("div");
+
+    surrenderArea.id = "surrenderArea";
+
+    surrenderArea.className =
+        "surrender-area";
+
+    if (leaveButton) {
+
+        surrenderArea.appendChild(
+            leaveButton
+        );
+
+        gameMain.appendChild(
+            surrenderArea
+        );
+    }
+
 
     // =========================
     // 右側のチャット・結果
@@ -252,6 +313,26 @@
     );
 
     gameLayout.appendChild(sidebar);
+
+
+    // =========================
+    // チャット見出し
+    // =========================
+
+    const chatHeading =
+        $("chatPanel").querySelector("h2");
+
+    if (chatHeading) {
+
+        chatHeading.id = "chatHeading";
+
+        chatHeading.dataset.ja =
+            "対戦チャット";
+
+        chatHeading.dataset.en =
+            "MATCH CHAT";
+    }
+
 
     // =========================
     // プロフィール
@@ -329,8 +410,115 @@
         );
 
         return card;
-
     }
+
+
+    // =========================
+    // プロフィール更新
+    //
+    // カードを再生成せず更新することで
+    // タイマーとターン強調を維持する
+    // =========================
+
+    function updateProfileCard(
+        card,
+        data,
+        label,
+        waiting = false
+    ) {
+
+        const profile =
+            MineProfile.normalize(data);
+
+        card.dataset.waiting =
+            String(waiting);
+
+        const avatar =
+            card.querySelector(
+                ".profile-avatar"
+            );
+
+        const role =
+            card.querySelector(
+                ".profile-label"
+            );
+
+        const name =
+            card.querySelector(
+                ".profile-name"
+            );
+
+        const rating =
+            card.querySelector(
+                ".profile-rating"
+            );
+
+
+        // キャラクターが変更された場合のみ
+        // SVGを更新する
+
+        if (
+            avatar &&
+            card.dataset.skin !== profile.skin
+        ) {
+
+            avatar.innerHTML =
+                MineSkins.character(
+                    profile.skin
+                );
+
+            card.dataset.skin =
+                profile.skin;
+        }
+
+
+        // プレイヤーラベル
+
+        if (
+            role &&
+            role.textContent !== label
+        ) {
+
+            role.textContent = label;
+        }
+
+
+        // プレイヤー名
+
+        const nextName =
+            waiting
+                ? tr(
+                    "参加待ち...",
+                    "WAITING..."
+                )
+                : profile.name;
+
+        if (
+            name &&
+            name.textContent !== nextName
+        ) {
+
+            name.textContent = nextName;
+        }
+
+
+        // ランク表示
+
+        const nextRating = tr(
+            "ランク未設定",
+            "UNRANKED"
+        );
+
+        if (
+            rating &&
+            rating.textContent !== nextRating
+        ) {
+
+            rating.textContent =
+                nextRating;
+        }
+    }
+
 
     // =========================
     // プロフィール描画
@@ -338,41 +526,106 @@
 
     function renderProfiles(me, opponent) {
 
-        profileArea.replaceChildren();
+        const myProfile =
+            me || MineProfile.get();
 
-        profileArea.appendChild(
+        const opponentProfile =
+            opponent || {
+                name: "WAITING...",
+                skin: "pawn"
+            };
 
-            createProfileCard(
-                me || MineProfile.get(),
-                tr(
-                    "あなた",
-                    "YOU"
-                )
-            )
-
+        const myLabel = tr(
+            "あなた",
+            "YOU"
         );
 
-        profileArea.appendChild(
+        const opponentLabel = tr(
+            "相手",
+            "OPPONENT"
+        );
 
-            createProfileCard(
+        let myCard =
+            profileArea.querySelector(
+                '[data-player="self"]'
+            );
 
-                opponent || {
-                    name: "WAITING...",
-                    skin: "pawn"
-                },
+        let opponentCard =
+            profileArea.querySelector(
+                '[data-player="opponent"]'
+            );
 
-                tr(
-                    "相手",
-                    "OPPONENT"
-                ),
 
+        // =====================
+        // 自分のプロフィール
+        // =====================
+
+        if (!myCard) {
+
+            myCard = createProfileCard(
+                myProfile,
+                myLabel
+            );
+
+            myCard.dataset.player =
+                "self";
+
+            myCard.dataset.skin =
+                MineProfile.normalize(
+                    myProfile
+                ).skin;
+
+            profileArea.prepend(myCard);
+
+        } else {
+
+            updateProfileCard(
+                myCard,
+                myProfile,
+                myLabel
+            );
+        }
+
+
+        // =====================
+        // 相手のプロフィール
+        // =====================
+
+        if (!opponentCard) {
+
+            opponentCard = createProfileCard(
+                opponentProfile,
+                opponentLabel,
                 !opponent
+            );
 
-            )
+            opponentCard.dataset.player =
+                "opponent";
 
-        );
+            opponentCard.dataset.skin =
+                MineProfile.normalize(
+                    opponentProfile
+                ).skin;
 
+            profileArea.appendChild(
+                opponentCard
+            );
+
+        } else {
+
+            updateProfileCard(
+                opponentCard,
+                opponentProfile,
+                opponentLabel,
+                !opponent
+            );
+        }
     }
+
+
+    // =========================
+    // プロフィール初期配置
+    // =========================
 
     profileArea.style.cssText = `
         display: grid;
@@ -384,20 +637,19 @@
 
     renderProfiles();
 
+
     // =========================
     // 盤面の装飾
     // =========================
 
     function renderPieces(skin = "pawn") {
 
-        for (const cell of $("board").children) {
+        const cells =
+            $("board").querySelectorAll(
+                ".cell"
+            );
 
-            // 盤面コメント用レイヤーを除外
-
-            if (!cell.classList.contains("cell")) {
-
-                continue;
-            }
+        for (const cell of cells) {
 
             const symbol =
                 cell.textContent.trim();
@@ -420,17 +672,84 @@
 
                 cell.innerHTML =
                     MineSkins.mine();
-
             }
-
         }
     }
+
+
+    // =========================
+    // 対戦画面の状態
+    // =========================
+
+    function updateGameState(data) {
+
+        const active =
+
+            !data.departed &&
+
+            ["mine", "move"].includes(
+                data.phase
+            );
+
+        const matchInProgress =
+
+            !data.departed &&
+
+            [
+                "mine",
+                "move",
+                "explosion",
+                "roundEnd"
+            ].includes(data.phase);
+
+        game.dataset.phase =
+            data.phase || "";
+
+        game.classList.toggle(
+            "match-in-progress",
+            matchInProgress
+        );
+
+        game.classList.toggle(
+            "match-active",
+            active
+        );
+
+        game.classList.toggle(
+            "match-complete",
+            data.phase === "over"
+        );
+
+        surrenderArea.classList.toggle(
+            "surrender-active",
+            matchInProgress
+        );
+
+
+        // スタミナ表示
+
+        renderStamina(
+            active ? data.stamina : null
+        );
+
+        $("status").classList.toggle(
+            "stamina-status",
+            data.phase === "move"
+        );
+    }
+
 
     // =========================
     // 言語更新
     // =========================
 
     function updateLanguage() {
+
+        $("staminaTitle").textContent =
+            tr(
+                "スタミナ",
+                "STAMINA"
+            );
 
         $("staminaBar").setAttribute(
             "aria-label",
@@ -452,15 +771,31 @@
                 "←→ Horizontal -1"
             );
 
-        // プロフィールを再生成せず
-        // テキストのみ変更する
+
+        // =====================
+        // チャット見出し
+        // =====================
+
+        if (chatHeading) {
+
+            chatHeading.textContent =
+                tr(
+                    "対戦チャット",
+                    "MATCH CHAT"
+                );
+        }
+
+
+        // =====================
+        // プロフィールの言語更新
+        // =====================
 
         const cards =
             profileArea.querySelectorAll(
                 ".profile-card"
             );
 
-        cards.forEach((card, index) => {
+        cards.forEach(card => {
 
             const label =
                 card.querySelector(
@@ -480,7 +815,7 @@
             if (label) {
 
                 label.textContent =
-                    index === 0
+                    card.dataset.player === "self"
                         ? tr(
                             "あなた",
                             "YOU"
@@ -509,10 +844,9 @@
                     "WAITING..."
                 );
             }
-
         });
-
     }
+
 
     // =========================
     // script.jsとの連携
@@ -522,20 +856,7 @@
 
         if (!data) return;
 
-        const active =
-            !data.departed &&
-            ["mine", "move"].includes(
-                data.phase
-            );
-
-        renderStamina(
-            active ? data.stamina : null
-        );
-
-        $("status").classList.toggle(
-            "stamina-status",
-            data.phase === "move"
-        );
+        updateGameState(data);
 
         renderProfiles(
             data.me,
@@ -545,8 +866,8 @@
         renderPieces(
             data.runnerSkin
         );
-
     }
+
 
     // =========================
     // 言語変更イベント
@@ -558,6 +879,7 @@
 
         updateLanguage
     );
+
 
     // =========================
     // 外部公開
@@ -572,8 +894,8 @@
         renderStamina,
 
         updateLanguage
-
     };
+
 
     // =========================
     // 初期表示
