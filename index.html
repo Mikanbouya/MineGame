@@ -11,16 +11,16 @@
     <title>MINE MIND</title>
 
     <link rel="stylesheet" href="style.css?v=9">
-    <link rel="stylesheet" href="game-ui.css?v=3">
-    <link rel="stylesheet" href="board.css?v=2">
-    <link rel="stylesheet" href="chat.css?v=4">
+    <link rel="stylesheet" href="game-ui.css?v=4">
+    <link rel="stylesheet" href="board.css?v=3">
+    <link rel="stylesheet" href="chat.css?v=5">
     <link rel="stylesheet" href="profile.css?v=2">
 
     <link rel="stylesheet" href="title.css?v=1">
-    <link rel="stylesheet" href="tutorial.css?v=2">
+    <link rel="stylesheet" href="tutorial.css?v=3">
     <link rel="stylesheet" href="matchmaking.css?v=1">
 
-    <link rel="stylesheet" href="timer.css?v=2">
+    <link rel="stylesheet" href="timer.css?v=3">
     <link rel="stylesheet" href="exit-dialog.css?v=1">
     <link rel="stylesheet" href="result-dialog.css?v=1">
 
@@ -72,7 +72,7 @@
         </div>
 
         <div class="titleVersion">
-            MINE MIND / 0.6.6
+            MINE MIND / 0.6.7
         </div>
 
     </div>
@@ -248,8 +248,9 @@
                 PLAY WITH FRIENDS
             </h2>
 
-            <button id="create">
-                ルーム作成
+            <button id="create"
+                    type="button">
+                Create Room
             </button>
 
             <div class="join-area">
@@ -257,20 +258,26 @@
                 <input id="roomInput"
                        type="text"
                        maxlength="6"
-                       placeholder="ルーム番号">
+                       inputmode="numeric"
+                       autocomplete="off"
+                       placeholder="6-digit room code">
 
-                <button id="join">
-                    参加
+                <button id="join"
+                        type="button">
+                    Join Room
                 </button>
 
             </div>
 
-            <p id="lobbyMessage">
-                接続中...
+            <p id="lobbyMessage"
+               data-ja="接続中..."
+               data-en="Connecting...">
+                Connecting...
             </p>
 
-            <button id="backToTitle">
-                タイトルに戻る
+            <button id="backToTitle"
+                    type="button">
+                Back to Title
             </button>
 
         </div>
@@ -325,35 +332,46 @@
 
                     </div>
 
+                    <!--
+                        操作ボタンの配置は
+                        game-ui.js v3で調整
+                    -->
+
                     <div class="buttons">
 
                         <button id="confirm"
                                 type="button"
                                 hidden>
-                            地雷設置完了
+                            Confirm Mines
                         </button>
 
                         <button id="end"
                                 type="button"
                                 hidden>
-                            移動完了
+                            End Turn
                         </button>
 
                         <button id="restart"
                                 type="button"
                                 hidden>
-                            再戦
+                            Rematch
                         </button>
 
                         <button id="nextMatch"
                                 type="button"
                                 hidden>
-                            対戦
+                            Next Match
                         </button>
+
+                        <!--
+                            対戦中は降参
+                            参加待ちは退出
+                            script.js v33で切り替え
+                        -->
 
                         <button id="leave"
                                 type="button">
-                            退出
+                            Leave
                         </button>
 
                     </div>
@@ -370,21 +388,20 @@
 
                     <div class="chat-header">
 
-                        <h2>対戦チャット</h2>
+                        <h2 data-ja="対戦チャット"
+                            data-en="MATCH CHAT">
+                            MATCH CHAT
+                        </h2>
 
                         <button id="muteButton"
-                                type="button">
-                            🔊 ミュート
+                                type="button"
+                                aria-pressed="false">
+                            🔊 MUTE
                         </button>
 
                     </div>
 
                     <div id="chatMessages"></div>
-
-                    <!--
-                        よろしくボタンは
-                        chat.js v5で自動生成
-                    -->
 
                     <form id="chatForm"
                           onsubmit="return false;">
@@ -393,11 +410,11 @@
                                type="text"
                                maxlength="100"
                                autocomplete="off"
-                               placeholder="メッセージを入力">
+                               placeholder="Enter a message">
 
                         <button id="chatSend"
                                 type="button">
-                            送信
+                            SEND
                         </button>
 
                     </form>
@@ -436,11 +453,11 @@
 
     <!-- ゲームUI -->
 
-    <script src="./game-ui.js?v=2"></script>
+    <script src="./game-ui.js?v=3"></script>
 
     <!-- ゲームメイン処理 -->
 
-    <script type="module" src="./script.js?v=32"></script>
+    <script type="module" src="./script.js?v=33"></script>
 
 </body>
 
