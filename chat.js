@@ -1,4 +1,3 @@
-
 import {
     db,
     ref,
@@ -11,6 +10,7 @@ import {
 
 
 // ========================================
+// chat.js v6
 // チャット設定
 // ========================================
 
@@ -24,13 +24,20 @@ const MAX_HISTORY = 50;
 // ========================================
 
 export function createChat({
+
     getUid,
     getState,
     getRoomId,
     getPlayerProfile,
-    getLanguage = () => "ja",
-    onMessage = () => {},
-    onMuteChange = () => {}
+
+    getLanguage = () =>
+        window.MineLanguage?.get?.()
+        ?? (
+            document.documentElement.lang === "ja"
+                ? "ja"
+                : "en"
+        )
+
 }) {
 
     const $ = id => document.getElementById(id);
@@ -39,78 +46,36 @@ export function createChat({
     let unsubscribe = null;
 
     let history = [];
+
     let muted = false;
     let busy = false;
+
     let lastChatTime = 0;
 
     let generation = 0;
     let cooldownTimer = null;
 
-    // 新着メッセージ管理
-
-    let initialSnapshotReceived = false;
-    let seenMessageKeys = new Set();
-
-    let latestMessageKey = "";
+    let statusKey = "";
+    let statusDetail = "";
 
 
     // ====================================
-    // 言語判定
+    // 共通言語管理
     // ====================================
 
     function isEnglish() {
 
-        return getLanguage() === "en";
+        const language =
+            window.MineLanguage?.get?.()
+            ?? getLanguage();
+
+        return language === "en";
     }
 
     function tr(ja, en) {
 
         return isEnglish() ? en : ja;
     }
-
-
-    // ====================================
-    // よろしくボタン
-    // ====================================
-
-    const greetingButton =
-        document.createElement("button");
-
-    greetingButton.id = "greetingButton";
-
-    greetingButton.className =
-        "greeting-button";
-
-    greetingButton.type = "button";
-
-    greetingButton.disabled = true;
-
-    greetingButton.textContent =
-        tr("よろしく！", "Good luck!");
-
-    greetingButton.style.cssText = `
-        flex-shrink: 0;
-        width: auto;
-        min-width: 0;
-        height: 36px;
-        padding: 0 8px;
-        margin: 0;
-        font-size: 11px;
-        white-space: nowrap;
-        box-sizing: border-box;
-    `;
-
-    $("chatForm").prepend(
-        greetingButton
-    );
-
-    greetingButton.addEventListener(
-        "click",
-        () => {
-
-            send(true);
-        }
-    );
 
 
     // ====================================
@@ -151,6 +116,13 @@ export function createChat({
             return false;
         }
 
+        // 旧バージョンの定型文は表示しない
+
+        if (data.type === "greeting") {
+
+            return false;
+        }
+
         if (
             !data.text.trim() ||
             data.text.length > MAX_CHAT_LENGTH ||
@@ -175,44 +147,118 @@ export function createChat({
 
 
     // ====================================
-    // メッセージ表示言語
+    // チャット状態・エラー表示
     // ====================================
 
-    function getMessageText(data) {
+    function updateStatusLanguage() {
 
-        if (data.type === "greeting") {
+        const status = $("chatStatus");
 
-            return tr(
-                "よろしく！",
-                "Good luck!"
-            );
+        let message = "";
+        let isError = false;
+
+        switch (statusKey) {
+
+            case "available":
+
+                message = tr(
+                    "相手と自由に会話できます",
+                    "Chat with your opponent."
+                );
+
+                break;
+
+            case "length":
+
+                message = tr(
+                    "100文字以内で入力してください",
+                    "Please enter 100 characters or fewer."
+                );
+
+                isError = true;
+
+                break;
+
+            case "url":
+
+                message = tr(
+                    "URLを含むメッセージは送信できません",
+                    "Messages containing URLs are not allowed."
+                );
+
+                isError = true;
+
+                break;
+
+            case "cooldown":
+
+                message = tr(
+                    "少し待ってから送信してください",
+                    "Please wait before sending another message."
+                );
+
+                isError = true;
+
+                break;
+
+            case "connection":
+
+                message = tr(
+                    "チャット接続エラー",
+                    "Chat connection error."
+                );
+
+                isError = true;
+
+                break;
+
+            case "send":
+
+                message = tr(
+                    "メッセージの送信に失敗しました",
+                    "Failed to send message."
+                );
+
+                isError = true;
+
+                break;
+
+            default:
+
+                message = "";
+
+                break;
         }
 
-        return data.text;
+        status.textContent = message;
+
+        status.classList.toggle(
+            "error",
+            isError
+        );
+
+        if (statusDetail) {
+
+            status.title = statusDetail;
+
+        } else {
+
+            status.removeAttribute("title");
+        }
     }
 
+    function setStatus(key, detail = "") {
 
-    // ====================================
-    // エラー表示
-    // ====================================
+        statusKey = key;
 
-    function showError(message) {
+        statusDetail = detail;
 
-        $("chatStatus").textContent =
-            message;
-
-        $("chatStatus").classList.add(
-            "error"
-        );
+        updateStatusLanguage();
     }
 
     function clearError() {
 
-        $("chatStatus").textContent = "";
-
-        $("chatStatus").classList.remove(
-            "error"
-        );
+        setStatus("");
     }
 
 
@@ -275,34 +321,43 @@ export function createChat({
 
     function updateLanguage() {
 
-        greetingButton.textContent =
-            tr(
-                "よろしく！",
-                "Good luck!"
-            );
-
-        greetingButton.title =
-            tr(
-                "よろしく！と送信する",
-                "Send Good luck!"
-            );
-
-        greetingButton.setAttribute(
-            "aria-label",
-            greetingButton.title
+        const heading = document.querySelector(
+            "#chatPanel .chat-header h2"
         );
 
-        $("chatInput").placeholder =
-            tr(
-                "メッセージを入力",
-                "Type a message"
-            );
+        if (heading) {
 
-        $("chatSend").textContent =
-            tr(
-                "送信",
-                "Send"
+            heading.textContent = tr(
+                "対戦チャット",
+                "MATCH CHAT"
             );
+        }
+
+        $("chatInput").placeholder = tr(
+            "メッセージを入力",
+            "Type a message"
+        );
+
+        $("chatInput").setAttribute(
+            "aria-label",
+            tr(
+                "チャットメッセージ",
+                "Chat message"
+            )
+        );
+
+        $("chatSend").textContent = tr(
+            "送信",
+            "Send"
+        );
+
+        $("chatSend").setAttribute(
+            "aria-label",
+            tr(
+                "メッセージを送信",
+                "Send message"
+            )
+        );
 
         $("muteButton").textContent =
             muted
@@ -314,6 +369,29 @@ export function createChat({
                     "🔊 ミュート",
                     "🔊 Mute"
                 );
+
+        $("muteButton").title =
+            muted
+                ? tr(
+                    "相手のチャットを表示する",
+                    "Unmute opponent"
+                )
+                : tr(
+                    "相手のチャットを非表示にする",
+                    "Mute opponent"
+                );
+
+        $("muteButton").setAttribute(
+            "aria-label",
+            $("muteButton").title
+        );
+
+        $("muteButton").setAttribute(
+            "aria-pressed",
+            String(muted)
+        );
+
+        updateStatusLanguage();
     }
 
 
@@ -323,14 +401,8 @@ export function createChat({
 
     function updateSendButtons() {
 
-        const disabled =
-            !canSend();
-
         $("chatSend").disabled =
-            disabled;
-
-        greetingButton.disabled =
-            disabled;
+            !canSend();
 
         updateLanguage();
     }
@@ -347,7 +419,9 @@ export function createChat({
         cooldownTimer = null;
 
         const remaining = Math.max(
+
             0,
+
             CHAT_COOLDOWN -
             (Date.now() - lastChatTime)
         );
@@ -357,117 +431,15 @@ export function createChat({
         if (remaining > 0) {
 
             cooldownTimer = setTimeout(
+
                 () => {
 
                     cooldownTimer = null;
 
                     scheduleCooldown();
                 },
+
                 remaining + 20
-            );
-        }
-    }
-
-
-    // ====================================
-    // 新着メッセージ通知
-    // ====================================
-
-    function notifyNewMessage(key, data) {
-
-        if (!isValidMessage(data)) {
-
-            return;
-        }
-
-        const state = getState();
-
-        const uid = getUid();
-
-        if (
-            !state ||
-            !uid ||
-            state.departedUid
-        ) {
-
-            return;
-        }
-
-        // ミュート中は相手の吹き出しを出さない
-
-        if (
-            muted &&
-            data.uid !== uid
-        ) {
-
-            return;
-        }
-
-        // 前回の試合のメッセージは表示しない
-
-        if (
-            data.match !== undefined &&
-            data.match !== state.match
-        ) {
-
-            return;
-        }
-
-        // 待機中・対戦終了後などは
-        // チャット欄だけに表示する
-
-        if (
-            state.phase !== "mine" &&
-            state.phase !== "move"
-        ) {
-
-            return;
-        }
-
-        // 移動キャラクターの公開座標だけを使用
-
-        if (
-            !Number.isInteger(state.playerX) ||
-            !Number.isInteger(state.playerY) ||
-            state.playerX < 0 ||
-            state.playerX > 7 ||
-            state.playerY < 0 ||
-            state.playerY > 9
-        ) {
-
-            return;
-        }
-
-        try {
-
-            onMessage({
-
-                key,
-
-                uid: data.uid,
-
-                text: getMessageText(data),
-
-                type:
-                    data.type === "greeting"
-                        ? "greeting"
-                        : "chat",
-
-                isMine: data.uid === uid,
-
-                x: state.playerX,
-
-                y: state.playerY,
-
-                duration: 2000
-
-            });
-
-        } catch (error) {
-
-            console.error(
-                "Board comment error:",
-                error
             );
         }
     }
@@ -487,7 +459,9 @@ export function createChat({
         container.innerHTML = "";
 
 
+        // =================================
         // ミュート通知
+        // =================================
 
         if (muted) {
 
@@ -497,11 +471,10 @@ export function createChat({
             notice.className =
                 "muted-notice";
 
-            notice.textContent =
-                tr(
-                    "相手のチャットを非表示にしています",
-                    "Opponent's messages are muted."
-                );
+            notice.textContent = tr(
+                "相手のチャットを非表示にしています",
+                "Opponent's messages are muted."
+            );
 
             container.appendChild(
                 notice
@@ -509,7 +482,9 @@ export function createChat({
         }
 
 
+        // =================================
         // メッセージ一覧
+        // =================================
 
         for (const data of history) {
 
@@ -521,7 +496,10 @@ export function createChat({
             if (
                 muted &&
                 data.uid !== uid
-            ) continue;
+            ) {
+
+                continue;
+            }
 
             const profile =
                 getPlayerProfile(data.uid);
@@ -533,6 +511,7 @@ export function createChat({
                 "chat-message";
 
             message.classList.add(
+
                 data.role === "地雷側"
                     ? "mine-side"
                     : "move-side"
@@ -546,7 +525,9 @@ export function createChat({
             }
 
 
+            // =============================
             // キャラクターアイコン
+            // =============================
 
             const avatar =
                 document.createElement("div");
@@ -563,7 +544,9 @@ export function createChat({
             }
 
 
+            // =============================
             // メッセージ本体
+            // =============================
 
             const content =
                 document.createElement("div");
@@ -581,10 +564,12 @@ export function createChat({
                 profile.name +
                 (
                     data.uid === uid
+
                         ? tr(
                             "（自分）",
                             " (You)"
                         )
+
                         : ""
                 );
 
@@ -594,8 +579,9 @@ export function createChat({
             text.className =
                 "chat-text";
 
-            text.textContent =
-                getMessageText(data);
+            // 自由チャットは入力された文章のまま表示
+
+            text.textContent = data.text;
 
             content.appendChild(name);
 
@@ -615,20 +601,6 @@ export function createChat({
             container.scrollHeight;
 
         updateSendButtons();
-    }
-
-
-    // ====================================
-    // 新着メッセージ管理リセット
-    // ====================================
-
-    function resetMessageTracking() {
-
-        initialSnapshotReceived = false;
-
-        seenMessageKeys.clear();
-
-        latestMessageKey = "";
     }
 
 
@@ -659,9 +631,9 @@ export function createChat({
 
         history = [];
 
-        resetMessageTracking();
-
         $("chatMessages").innerHTML = "";
+
+        clearError();
 
         const roomId = getRoomId();
 
@@ -673,31 +645,28 @@ export function createChat({
         }
 
         chatRef = ref(
+
             db,
+
             `rooms/${roomId}/chat`
         );
 
         const currentGeneration =
             generation;
 
-        $("chatStatus").textContent =
-            tr(
-                "相手と自由に会話できます",
-                "Chat with your opponent."
-            );
-
-        $("chatStatus").classList.remove(
-            "error"
-        );
+        setStatus("available");
 
         updateSendButtons();
 
         const chatQuery = query(
+
             chatRef,
+
             limitToLast(MAX_HISTORY)
         );
 
         unsubscribe = onValue(
+
             chatQuery,
 
             snapshot => {
@@ -705,74 +674,28 @@ export function createChat({
                 if (
                     generation !==
                     currentGeneration
-                ) return;
+                ) {
+
+                    return;
+                }
 
                 const nextHistory = [];
 
-                const nextKeys = new Set();
-
-                const newMessages = [];
-
-                let nextLatestKey =
-                    latestMessageKey;
-
                 snapshot.forEach(child => {
-
-                    const key = child.key;
 
                     const data = child.val();
 
-                    if (!key || !data) {
+                    if (!data) {
 
                         return;
                     }
 
                     nextHistory.push(data);
-
-                    nextKeys.add(key);
-
-                    // 初回読み込みは履歴として扱う
-
-                    if (
-                        initialSnapshotReceived &&
-                        !seenMessageKeys.has(key) &&
-                        key > latestMessageKey
-                    ) {
-
-                        newMessages.push({
-
-                            key,
-
-                            data
-                        });
-                    }
-
-                    if (key > nextLatestKey) {
-
-                        nextLatestKey = key;
-                    }
                 });
 
                 history = nextHistory;
 
-                seenMessageKeys = nextKeys;
-
-                latestMessageKey =
-                    nextLatestKey;
-
-                initialSnapshotReceived = true;
-
                 render();
-
-                // 新着メッセージだけ盤面に通知
-
-                for (const message of newMessages) {
-
-                    notifyNewMessage(
-                        message.key,
-                        message.data
-                    );
-                }
             },
 
             error => {
@@ -780,13 +703,18 @@ export function createChat({
                 if (
                     generation !==
                     currentGeneration
-                ) return;
+                ) {
 
-                showError(
-                    tr(
-                        "チャット接続エラー：",
-                        "Chat connection error: "
-                    ) +
+                    return;
+                }
+
+                console.error(
+                    "Chat connection error:",
+                    error
+                );
+
+                setStatus(
+                    "connection",
                     error.message
                 );
             }
@@ -810,20 +738,6 @@ export function createChat({
         updateLanguage();
 
         render();
-
-        // script.jsへミュート状態を通知
-
-        try {
-
-            onMuteChange(muted);
-
-        } catch (error) {
-
-            console.error(
-                "Mute callback error:",
-                error
-            );
-        }
     }
 
 
@@ -831,7 +745,7 @@ export function createChat({
     // チャット送信
     // ====================================
 
-    async function send(isGreeting = false) {
+    async function send() {
 
         const state = getState();
 
@@ -843,7 +757,10 @@ export function createChat({
             !uid ||
             busy ||
             state.departedUid
-        ) return;
+        ) {
+
+            return;
+        }
 
         const isMineSide =
             state.mineUid === uid;
@@ -854,64 +771,56 @@ export function createChat({
         if (
             !isMineSide &&
             !isMoveSide
-        ) return;
+        ) {
+
+            return;
+        }
 
         const input = $("chatInput");
 
         const text =
-            isGreeting
-                ? tr(
-                    "よろしく！",
-                    "Good luck!"
-                )
-                : input.value.trim();
+            input.value.trim();
 
-        if (!text) return;
+        if (!text) {
+
+            return;
+        }
 
 
+        // =================================
         // 文字数制限
+        // =================================
 
         if (text.length > MAX_CHAT_LENGTH) {
 
-            showError(
-                tr(
-                    "100文字以内で入力してください",
-                    "Please enter 100 characters or fewer."
-                )
-            );
+            setStatus("length");
 
             return;
         }
 
 
+        // =================================
         // URL禁止
+        // =================================
 
         if (containsURL(text)) {
 
-            showError(
-                tr(
-                    "URLを含むメッセージは送信できません",
-                    "Messages containing URLs are not allowed."
-                )
-            );
+            setStatus("url");
 
             return;
         }
 
 
+        // =================================
         // 連投制限
+        // =================================
 
         if (
             Date.now() - lastChatTime <
             CHAT_COOLDOWN
         ) {
 
-            showError(
-                tr(
-                    "少し待ってから送信してください",
-                    "Please wait before sending another message."
-                )
-            );
+            setStatus("cooldown");
 
             return;
         }
@@ -929,7 +838,9 @@ export function createChat({
         try {
 
             await push(
+
                 currentChatRef,
+
                 {
 
                     uid,
@@ -940,9 +851,7 @@ export function createChat({
 
                     text,
 
-                    type: isGreeting
-                        ? "greeting"
-                        : "chat",
+                    type: "chat",
 
                     match: state.match || 1,
 
@@ -957,41 +866,43 @@ export function createChat({
             if (
                 generation !==
                 currentGeneration
-            ) return;
+            ) {
+
+                return;
+            }
 
             lastChatTime = Date.now();
 
 
-            // よろしくボタンでは
-            // 入力途中の文章を維持する
+            // 送信中に新しい文章を入力した場合は
+            // 入力内容を消さない
 
-            if (
-                !isGreeting &&
-                input.value.trim() === text
-            ) {
+            if (input.value.trim() === text) {
 
                 input.value = "";
             }
 
             clearError();
 
-            if (!isGreeting) {
-
-                input.focus();
-            }
+            input.focus();
 
         } catch (error) {
 
             if (
                 generation !==
                 currentGeneration
-            ) return;
+            ) {
 
-            showError(
-                tr(
-                    "送信失敗：",
-                    "Failed to send: "
-                ) +
+                return;
+            }
+
+            console.error(
+                "Chat send error:",
+                error
+            );
+
+            setStatus(
+                "send",
                 error.message
             );
 
@@ -1033,8 +944,6 @@ export function createChat({
 
         history = [];
 
-        resetMessageTracking();
-
         muted = false;
 
         busy = false;
@@ -1049,11 +958,7 @@ export function createChat({
 
         $("chatInput").value = "";
 
-        $("chatStatus").textContent = "";
-
-        $("chatStatus").classList.remove(
-            "error"
-        );
+        clearError();
 
         updateLanguage();
 
@@ -1081,7 +986,9 @@ export function createChat({
     };
 
     $("chatInput").addEventListener(
+
         "keydown",
+
         event => {
 
             if (
@@ -1092,6 +999,26 @@ export function createChat({
                 event.preventDefault();
 
                 send();
+            }
+        }
+    );
+
+
+    // ====================================
+    // 共通言語変更イベント
+    // ====================================
+
+    window.addEventListener(
+
+        "mine-language-change",
+
+        () => {
+
+            updateLanguage();
+
+            if (chatRef) {
+
+                render();
             }
         }
     );
