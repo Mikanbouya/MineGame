@@ -1,3 +1,4 @@
+// MINE MIND - script.js v33
 
 import {
     db,
@@ -6,12 +7,11 @@ import {
 } from "./firebase.js?v=1";
 
 import { createMatchmaking } from "./matchmaking.js?v=3";
-import { createChat } from "./chat.js?v=5";
+import { createChat } from "./chat.js?v=6";
 import { createProfileSync } from "./profile-sync.js?v=2";
-import { createRoomManager } from "./room.js?v=4";
-import { createExitDialog } from "./exit-dialog.js?v=2";
-import { createResultDialog } from "./result-dialog.js?v=4";
-import { createBoardComment } from "./board-comment.js?v=1";
+import { createRoomManager } from "./room.js?v=5";
+import { createExitDialog } from "./exit-dialog.js?v=3";
+import { createResultDialog } from "./result-dialog.js?v=5";
 
 import {
     MAX_STAMINA,
@@ -29,13 +29,13 @@ import {
     voteRematch,
     handleTimeout,
     sameTimedPhase
-} from "./game.js?v=5";
+} from "./game.js?v=6";
 
 import {
     createTimer,
     serverNow,
     isTimeExpired
-} from "./timer.js?v=3";
+} from "./timer.js?v=4";
 
 const $ = id => document.getElementById(id);
 
@@ -58,7 +58,6 @@ let exitGuardTimer = null;
 // ========================================
 
 function getLanguage() {
-
     return window.MineLanguage?.get()
         ?? (document.documentElement.lang === "ja"
             ? "ja"
@@ -66,10 +65,20 @@ function getLanguage() {
 }
 
 function tr(ja, en) {
+    return getLanguage() === "ja" ? ja : en;
+}
 
-    return getLanguage() === "ja"
-        ? ja
-        : en;
+function isMatchInProgress() {
+    return Boolean(
+        state &&
+        !state.departedUid &&
+        [
+            "mine",
+            "move",
+            "explosion",
+            "roundEnd"
+        ].includes(state.phase)
+    );
 }
 
 function updateStaticLanguage() {
@@ -111,10 +120,9 @@ function updateStaticLanguage() {
             "Next Match"
         ),
 
-        leave: tr(
-            "退出",
-            "Leave"
-        )
+        leave: isMatchInProgress()
+            ? tr("降参", "Surrender")
+            : tr("退出", "Leave")
     };
 
     for (const [id, text] of Object.entries(labels)) {
@@ -122,7 +130,6 @@ function updateStaticLanguage() {
         const element = $(id);
 
         if (element) {
-
             element.textContent = text;
         }
     }
@@ -132,6 +139,17 @@ function updateStaticLanguage() {
         $("roomInput").placeholder = tr(
             "6桁のルーム番号",
             "6-digit room code"
+        );
+    }
+
+    const chatHeading =
+        $("chatPanel")?.querySelector("h2");
+
+    if (chatHeading) {
+
+        chatHeading.textContent = tr(
+            "対戦チャット",
+            "MATCH CHAT"
         );
     }
 }
@@ -172,17 +190,7 @@ function updateLobbyStatus() {
 
 
 // ========================================
-// 盤面コメント
-// ========================================
-
-const boardComment = createBoardComment({
-
-    getLanguage
-});
-
-
-// ========================================
-// 誤退出防止
+// 誤降参・誤退出防止
 // ========================================
 
 function guardExit() {
@@ -278,13 +286,6 @@ const room = createRoomManager({
         ) {
 
             selectedMines = [];
-
-            boardComment.clear();
-        }
-
-        if (next.departedUid) {
-
-            boardComment.clear();
         }
 
         state = next;
@@ -360,41 +361,7 @@ const chat = createChat({
     getPlayerProfile: playerUid =>
         getPlayerProfile(playerUid),
 
-    getLanguage,
-
-    onMessage: message => {
-
-        if (
-            !state ||
-            state.departedUid
-        ) return;
-
-        if (
-            state.phase !== "mine" &&
-            state.phase !== "move"
-        ) return;
-
-        boardComment.show({
-
-            x: message.x,
-
-            y: message.y,
-
-            text: message.text,
-
-            type: "chat",
-
-            duration: 2000
-        });
-    },
-
-    onMuteChange: muted => {
-
-        if (muted) {
-
-            boardComment.clear();
-        }
-    }
+    getLanguage
 });
 
 
@@ -558,7 +525,7 @@ function updateTimeoutWarningLanguage() {
             letter-spacing: 3px;
             margin-bottom: 8px;
         ">
-            TIMEOUT
+            ${tr("時間切れ", "TIMEOUT")}
         </div>
 
         <div style="
@@ -807,8 +774,6 @@ function startRoom() {
 
     resetExitGuard();
 
-    boardComment.clear();
-
     $("lobby").hidden = true;
 
     $("game").hidden = false;
@@ -919,7 +884,10 @@ function distanceText(value) {
         );
     }
 
-    if (value === 9) return "GOAL";
+    if (value === 9) {
+
+        return tr("ゴール", "GOAL");
+    }
 
     return value + " / 9";
 }
@@ -952,8 +920,10 @@ function showResults() {
         letter-spacing: 2px;
     `;
 
-    heading.textContent =
-        "ROUND RESULT";
+    heading.textContent = tr(
+        "ラウンド結果",
+        "ROUND RESULT"
+    );
 
     resultPanel.appendChild(heading);
 
@@ -1139,8 +1109,11 @@ function renderBoard() {
     updateRoleText();
 
     $("turn").textContent =
-        "ROUND " + state.round + " / 2"
-        + "　｜　TURN " + state.turn;
+        tr("ラウンド ", "ROUND ") +
+        state.round + " / 2" +
+        "　｜　" +
+        tr("ターン ", "TURN ") +
+        state.turn;
 
     $("message").textContent = "";
 
@@ -1320,6 +1293,14 @@ function renderBoard() {
 
     $("restart").disabled = true;
 
+    $("leave").textContent =
+        isMatchInProgress()
+            ? tr("降参", "Surrender")
+            : tr("退出", "Leave");
+
+    $("leave").hidden =
+        state.phase === "over";
+
     $("leave").disabled =
         exitLocked ||
         exitGuardActive();
@@ -1437,8 +1418,12 @@ function renderBoard() {
 
     } else if (state.phase === "roundEnd") {
 
-        $("phase").textContent =
-            "ROUND 1 COMPLETE";
+        $("phase").textContent = tr(
+
+            "ラウンド1終了",
+
+            "ROUND 1 COMPLETE"
+        );
 
         $("status").textContent = tr(
 
@@ -1468,7 +1453,10 @@ function renderBoard() {
                     "💥 地雷爆発！",
                     "💥 Mine exploded!"
                 )
-                : "MATCH COMPLETE";
+                : tr(
+                    "対戦終了",
+                    "MATCH COMPLETE"
+                );
 
         $("status").textContent =
             exitLocked
@@ -1593,12 +1581,6 @@ function clickCell(x, y) {
         isMineSide()
     ) {
 
-        const wasSelected =
-            selectedMines.some(
-
-                m => m.x === x && m.y === y
-            );
-
         selectedMines = toggleMine(
 
             state,
@@ -1610,24 +1592,7 @@ function clickCell(x, y) {
             y
         );
 
-        const isSelected =
-            selectedMines.some(
-
-                m => m.x === x && m.y === y
-            );
-
         render();
-
-        // 地雷設置コメントは自分の端末だけに表示
-
-        if (!wasSelected && isSelected) {
-
-            boardComment.showMine(x, y);
-
-        } else if (wasSelected && !isSelected) {
-
-            boardComment.showMineRemoved(x, y);
-        }
 
     } else if (
         state.phase === "move" &&
@@ -1932,8 +1897,6 @@ function resetRoom() {
 
     resetExitGuard();
 
-    boardComment.clear();
-
     timer.stop();
 
     exitDialog.reset();
@@ -1963,6 +1926,8 @@ function resetRoom() {
     $("roomInfo").textContent = "";
 
     $("roomInfo").hidden = true;
+
+    $("leave").hidden = false;
 
     $("leave").disabled = false;
 
@@ -2173,7 +2138,7 @@ $("nextMatch").onclick = () => {
 
 
 // ========================================
-// 退出
+// 降参・退出
 // ========================================
 
 $("leave").onclick = async () => {
@@ -2208,7 +2173,7 @@ $("leave").onclick = async () => {
         state.phase !== "waiting" &&
         !state.departedUid;
 
-    // 試合途中の場合のみ退出確認
+    // 試合途中の場合のみ降参確認
 
     if (inProgress) {
 
@@ -2238,7 +2203,7 @@ $("leave").onclick = async () => {
         state.phase !== "waiting" &&
         !state.departedUid;
 
-    if (stillInProgress && !inProgress) {
+    if (stillInProgress !== inProgress) {
 
         return;
     }
@@ -2257,12 +2222,16 @@ $("leave").onclick = async () => {
 
         if (!success) {
 
-            $("message").textContent = tr(
-
-                "現在は退出できません",
-
-                "You cannot leave the match right now."
-            );
+            $("message").textContent =
+                stillInProgress
+                    ? tr(
+                        "現在は降参できません",
+                        "You cannot surrender right now."
+                    )
+                    : tr(
+                        "現在は退出できません",
+                        "You cannot leave the match right now."
+                    );
 
             return;
         }
@@ -2355,10 +2324,6 @@ function render() {
 
     updateRoomInfo();
 
-    // 盤面再描画後にコメントを復元
-
-    boardComment.render();
-
     // プロフィール描画後にタイマーを更新
 
     timer.render();
@@ -2367,7 +2332,7 @@ function render() {
 
     chat.updateSendButtons();
 
-    // 勝敗・退出ダイアログを同期
+    // 勝敗・降参ダイアログを同期
 
     syncDialogs();
 }
@@ -2418,8 +2383,6 @@ function updateGameLanguage() {
     updateLobbyStatus();
 
     updateTimeoutWarningLanguage();
-
-    boardComment.clear();
 
     chat.updateLanguage();
 
